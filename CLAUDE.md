@@ -68,7 +68,7 @@
 
 - 線上 **v1.9.0**（2026-09-16）：`https://hfuhsu108.github.io/AtomCoins/`，push master 由 GitHub Actions 自動部署。各版內容見 `CHANGELOG.md`；各批次的實作細節、拍板理由與驗收結果見 `docs/07`、`docs/08`、`docs/09`（含「後續調整」與「部署與真機驗收」）。
 - 路線圖階段 0–7、健檢修復（docs/08 批次 1–7）、功能擴充（docs/09 批次 1–7 與「後續調整」至第十批）皆已完成。CSV 發票匯入已取消（見 docs/09）。
-- **待辦**：第四批的線上驗收（含 AI 分類實際呼叫）。
+- 第四批（AI 發票分類等，v1.1.3）已於 2026-07-26 上線並實測通過（見 memory `icon-picker-and-ai-category.md`），無待辦。
 
 ## 跨批次不變式（改到相關檔案前先看）
 
