@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChevronLeft, faChevronRight, faChevronDown, faCheck, faClockRotateLeft, faRotateLeft, faPen, faTrash } from '@fortawesome/free-solid-svg-icons'
+import { faChevronLeft, faChevronRight, faChevronDown, faCheck, faClockRotateLeft, faRotateLeft, faPen, faTrash, faListCheck } from '@fortawesome/free-solid-svg-icons'
 import { useCollection, useSettings } from '../db/DataProvider'
 import { accountBalances, statementPeriods, deferredCharges, paidStatementSet, isAutoPayPeriod } from '../lib/engine'
 import { payCreditCardStatement, setPostingDates } from '../db/repo'
@@ -11,7 +11,7 @@ import useDeleteTransaction from '../hooks/useDeleteTransaction'
 import { formatAmount, formatBalance, formatNumber } from '../lib/format'
 import { todayStr, formatMd, addDays, monthLabel } from '../lib/date'
 import { accountIcon } from '../lib/icons'
-import { findDeferCombos, MAX_CANDIDATES } from '../lib/deferMatch'
+import ReconcileSheet from '../components/card/ReconcileSheet'
 import { useHiddenAmount, EyeButton } from '../components/HiddenAmountProvider'
 import EmptyState from '../components/EmptyState'
 import TransactionRow from '../components/transaction/TransactionRow'
@@ -47,7 +47,11 @@ export default function CardDetailPage() {
   // 繳費面板：null＝關閉；{ period }＝綁該期帳單的繳費；{ period: null }＝不綁帳單的繳款
   const [paying, setPaying] = useState(null)
   const [deferring, setDeferring] = useState(null) // 延後入帳：{ preselectId } 或 null
-  const [idx, setIdx] = useState(FUTURE) // 目前瀏覽的期別索引；idx-- 往未來、idx++ 往過去
+  const [reconciling, setReconciling] = useState(false)
+  // 卡費通知帶 ?period=結帳日 進來，直接開到該繳的那一期；沒帶（首頁點卡片）則看本期
+  const [params] = useSearchParams()
+  const periodParam = params.get('period')
+  const [pickedIdx, setIdx] = useState(null) // 使用者翻頁後的期別索引；null＝還沒翻過
   const [previewTx, setPreviewTx] = useState(null) // 單擊預覽中的消費
   const { run: runUndefer } = useAsyncAction()
   const { requestDelete, confirmElement, busy: deleteBusy } = useDeleteTransaction()
@@ -78,11 +82,15 @@ export default function CardDetailPage() {
     return { cat, acc, cp, tag }
   })()
 
+  // 目前瀏覽的期別索引（減 1 往未來、加 1 往過去）。由資料推導而非寫進初始 state：
+  // 從推播冷啟動時第一次 render 還沒有卡片資料，那時算不出期別
+  const linkedIdx = periodParam ? periods.findIndex((p) => p.periodEnd === periodParam) : -1
+  const idx = pickedIdx ?? (linkedIdx >= 0 ? linkedIdx : FUTURE)
   const period = periods[idx] ?? null // 沒設 statementDay 時 periods 為空
   const current = periods[FUTURE] ?? null // 本期（累計中）
   const viewingCurrent = idx === FUTURE
   const isPaid = period ? paidSet.has(`${card.id}|${period.periodEnd}`) : false
-  const charges = period ? period.charges.slice().sort((a, b) => (a.tradeDate < b.tradeDate ? 1 : -1)) : []
+  const charges = period ? period.charges.toSorted((a, b) => (a.tradeDate < b.tradeDate ? 1 : -1)) : []
 
   // 入帳日被挪到本期結帳日之後的消費：不屬於任何一期，另闢一區才不會憑空消失。
   // 只在瀏覽本期時列出——它的用途是對帳時看「我把哪幾筆挪走了」，其他期沒有意義。
@@ -165,7 +173,7 @@ export default function CardDetailPage() {
           <div className="bg-surface border border-line rounded-card shadow-card p-4">
             <div className="flex items-center justify-between">
               <button
-                onClick={() => setIdx((i) => i + 1)}
+                onClick={() => setIdx(idx + 1)}
                 disabled={idx >= periods.length - 1}
                 className="w-7 h-7 flex-none rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center disabled:opacity-30"
               >
@@ -178,7 +186,7 @@ export default function CardDetailPage() {
                 </div>
               </div>
               <button
-                onClick={() => setIdx((i) => i - 1)}
+                onClick={() => setIdx(idx - 1)}
                 disabled={idx <= 0}
                 className="w-7 h-7 flex-none rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center disabled:opacity-30"
               >
@@ -226,14 +234,25 @@ export default function CardDetailPage() {
           <>
             <div className="px-0.5 mt-4 mb-2 flex items-center justify-between">
               <span className="text-[15px] font-semibold">明細</span>
-              {charges.length > 0 && (
-                <button
-                  onClick={() => setDeferring({ preselectId: null })}
-                  className="flex items-center gap-1.5 h-[30px] px-2.5 rounded-chip bg-surface border border-line text-[12px] font-medium text-text-secondary"
-                >
-                  <FontAwesomeIcon icon={faClockRotateLeft} className="text-[10px]" /> 延後入帳
-                </button>
-              )}
+              <div className="flex items-center gap-1.5">
+                {/* 未開始的期別銀行不會有帳單，無從對起 */}
+                {!period.isFuture && (
+                  <button
+                    onClick={() => setReconciling(true)}
+                    className="flex items-center gap-1.5 h-[30px] px-2.5 rounded-chip bg-surface border border-line text-[12px] font-medium text-text-secondary"
+                  >
+                    <FontAwesomeIcon icon={faListCheck} className="text-[10px]" /> 自動對帳
+                  </button>
+                )}
+                {charges.length > 0 && (
+                  <button
+                    onClick={() => setDeferring({ preselectId: null })}
+                    className="flex items-center gap-1.5 h-[30px] px-2.5 rounded-chip bg-surface border border-line text-[12px] font-medium text-text-secondary"
+                  >
+                    <FontAwesomeIcon icon={faClockRotateLeft} className="text-[10px]" /> 延後入帳
+                  </button>
+                )}
+              </div>
             </div>
             {charges.length === 0 ? (
               <EmptyState title="這期尚無消費" />
@@ -297,6 +316,16 @@ export default function CardDetailPage() {
         onClose={() => setDeferring(null)}
       />
 
+      <ReconcileSheet
+        open={reconciling}
+        onClose={() => setReconciling(false)}
+        card={card}
+        txns={txns}
+        period={period}
+        paid={isPaid}
+        lookups={lookups}
+      />
+
       <TransactionPreview
         tx={previewTx}
         lookups={lookups}
@@ -334,8 +363,6 @@ function DeferSheet({ request, charges, paid, lookups, defaultDate, onClose }) {
   const open = !!request
   const [selected, setSelected] = useState(() => new Set())
   const [date, setDate] = useState(defaultDate)
-  // 銀行帳單金額只供這次反推用，不存檔
-  const [bankStr, setBankStr] = useState('')
   const { run, busy, error } = useAsyncAction()
 
   // 每次開啟重置：逐列進來只勾那筆，從標題進來則全不勾。
@@ -346,23 +373,11 @@ function DeferSheet({ request, charges, paid, lookups, defaultDate, onClose }) {
     setLastKey(key)
     setSelected(new Set(open && request.preselectId ? [request.preselectId] : []))
     setDate(defaultDate)
-    setBankStr('')
   }
 
-  const match = bankStr === '' ? null : findDeferCombos(charges, parseInt(bankStr, 10))
-  const pickCombo = (combo) => setSelected(new Set(combo.map((t) => t.id)))
-  const onBankChange = (e) => {
-    const v = e.target.value.replace(/[^0-9]/g, '')
-    setBankStr(v)
-    // 唯一解直接勾好；多解讓使用者自己點，不替他猜
-    if (v !== '') {
-      const r = findDeferCombos(charges, parseInt(v, 10))
-      if (r.comboCount === 1) pickCombo(r.combos[0])
-    }
-  }
   const txLabel = (t) => t.merchant || lookups.cat[t.splits?.[0]?.categoryId]?.name || t.note || '未分類'
 
-  const rows = charges.slice().sort((a, b) => (a.tradeDate < b.tradeDate ? 1 : -1))
+  const rows = charges.toSorted((a, b) => (a.tradeDate < b.tradeDate ? 1 : -1))
   const picked = rows.filter((t) => selected.has(t.id))
   // 入帳日不得早於消費日，否則餘額會在消費前就變動
   const minDate = picked.reduce((m, t) => (t.tradeDate > m ? t.tradeDate : m), '')
@@ -396,21 +411,6 @@ function DeferSheet({ request, charges, paid, lookups, defaultDate, onClose }) {
             這期帳單已繳費。延後後帳單金額會與當初的繳款金額不符，確認是要調整的話再繼續。
           </p>
         )}
-
-        <div>
-          <div className="text-[13px] text-text-secondary mb-1.5">銀行帳單金額（選填，用來反推該延後哪幾筆）</div>
-          <div className="px-3.5 py-2.5 bg-surface border border-line rounded-modal flex items-center gap-1 text-[15px] tabular-nums">
-            <span className="text-text-tertiary text-sm">NT$</span>
-            <input
-              inputMode="numeric"
-              value={bankStr}
-              onChange={onBankChange}
-              placeholder="帳單上的本期應繳"
-              className="w-full outline-none bg-transparent"
-            />
-          </div>
-          {match && <MatchResult match={match} selected={selected} txLabel={txLabel} onPick={pickCombo} />}
-        </div>
 
         <div>
           <div className="text-[13px] text-text-secondary mb-1.5 px-1">
@@ -470,46 +470,6 @@ function DeferSheet({ request, charges, paid, lookups, defaultDate, onClose }) {
         </button>
       </div>
     </Sheet>
-  )
-}
-
-// 銀行帳單金額的反推結果。只有 App 比銀行多才有組合可找；銀行比較多代表 App 漏記，程式推不出來
-function MatchResult({ match, selected, txLabel, onPick }) {
-  const { diff, combos, comboCount, searched } = match
-  const note = (text, tone = 'text-text-tertiary') => <p className={`text-[12px] mt-1.5 px-1 ${tone}`}>{text}</p>
-  if (diff === 0) return note('與 App 本期金額相同，不需要延後。', 'text-success')
-  if (diff < 0) return note(`銀行比 App 多 ${formatAmount(diff)}，可能有漏記的消費，或上期延後的有一筆已被這期收走。`, 'text-warning-text')
-  if (comboCount === 0) {
-    return note(
-      `App 比銀行多 ${formatAmount(diff)}，但在最晚 ${searched} 筆裡找不到剛好的組合，可能有漏記或金額記錯。`,
-      'text-warning-text',
-    )
-  }
-  return (
-    <div className="mt-1.5">
-      <div className="text-[12px] text-text-tertiary px-1 mb-1.5">
-        App 比銀行多 {formatAmount(diff)}，
-        {comboCount === 1 ? '找到 1 組，已幫你勾好：' : `找到 ${comboCount} 組可能，點選要延後的那組：`}
-        {searched === MAX_CANDIDATES && `（只在最晚 ${MAX_CANDIDATES} 筆裡找）`}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        {combos.map((combo) => {
-          const on = combo.length === selected.size && combo.every((t) => selected.has(t.id))
-          return (
-            <button
-              key={combo.map((t) => t.id).join('|')}
-              onClick={() => onPick(combo)}
-              className={`text-left px-3 py-2 rounded-modal border text-[13px] ${
-                on ? 'border-brand bg-brand-light' : 'border-line bg-surface'
-              }`}
-            >
-              {combo.map((t) => `${formatMd(t.tradeDate)} ${txLabel(t)} ${formatAmount(t.type === 'expense' ? t.amount : -t.amount)}`).join('＋')}
-            </button>
-          )
-        })}
-        {comboCount > combos.length && note(`另有 ${comboCount - combos.length} 組未列出，請手動勾選。`)}
-      </div>
-    </div>
   )
 }
 

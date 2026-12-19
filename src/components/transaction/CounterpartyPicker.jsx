@@ -15,7 +15,7 @@ export default function CounterpartyPicker({ open, onClose, counterparties, valu
   const [editing, setEditing] = useState(null)
   const { run, busy, error } = useAsyncAction()
 
-  const list = [...counterparties].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+  const list = counterparties.toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
 
   const pick = (id) => {
     onSelect(id)

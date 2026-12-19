@@ -13,8 +13,9 @@ import { removeRepayment } from '../../db/repo'
 import { useAsyncAction, settle } from '../../hooks/useAsyncAction'
 import { useConfirm } from '../ConfirmSheet'
 import { outstanding, settlementStatus } from '../../lib/engine'
-import { formatNumber } from '../../lib/format'
+import { formatAmount, formatNumber, MASK } from '../../lib/format'
 import { formatMd } from '../../lib/date'
+import { useHiddenAmount } from '../HiddenAmountProvider'
 import Sheet from '../Sheet'
 import { STATUS } from '../transaction/TransactionRow'
 import RepaymentSheet from './RepaymentSheet'
@@ -35,6 +36,8 @@ export default function CounterpartyLoanSheet({ open, counterpartyId = null, nam
   const [settleOpen, setSettleOpen] = useState(false)
   const { run } = useAsyncAction()
   const { confirm, confirmElement } = useConfirm()
+  // 明細是瀏覽畫面，跟隨全站遮蔽；刪除還款的確認框與還款／結清面板不遮，那是操作中必須看清的數字
+  const { hidden, opt } = useHiddenAmount()
 
   const rows = useMemo(() => {
     const mine = txns
@@ -83,11 +86,11 @@ export default function CounterpartyLoanSheet({ open, counterpartyId = null, nam
         <div className="bg-surface-alt rounded-modal p-3.5 flex flex-col gap-2">
           <div className="flex items-center justify-between text-[13px]">
             <span className="text-text-secondary">他欠你（應收）</span>
-            <span className="tabular-nums">NT$ {formatNumber(totals.recv)}</span>
+            <span className="tabular-nums">{formatAmount(totals.recv, opt)}</span>
           </div>
           <div className="flex items-center justify-between text-[13px]">
             <span className="text-text-secondary">你欠他（應付）</span>
-            <span className="tabular-nums">NT$ {formatNumber(totals.pay)}</span>
+            <span className="tabular-nums">{formatAmount(totals.pay, opt)}</span>
           </div>
           <div className="border-t border-line pt-2 flex items-center justify-between">
             <span className="text-[13px] font-semibold">
@@ -98,7 +101,7 @@ export default function CounterpartyLoanSheet({ open, counterpartyId = null, nam
                 totals.net > 0 ? 'text-income' : totals.net < 0 ? 'text-expense' : ''
               }`}
             >
-              NT$ {formatNumber(Math.abs(totals.net))}
+              {formatAmount(totals.net, opt)}
             </span>
           </div>
         </div>
@@ -165,10 +168,10 @@ export default function CounterpartyLoanSheet({ open, counterpartyId = null, nam
                     </div>
                     <div className="text-right flex-none">
                       <div className={`text-[15px] font-semibold tabular-nums ${isRecv ? 'text-income' : 'text-expense'}`}>
-                        NT$ {formatNumber(tx.amount)}
+                        {formatAmount(tx.amount, opt)}
                       </div>
                       {left > 0 && left !== tx.amount && (
-                        <div className="text-[11px] text-text-tertiary tabular-nums">未結清 {formatNumber(left)}</div>
+                        <div className="text-[11px] text-text-tertiary tabular-nums">未結清 {hidden ? MASK : formatNumber(left)}</div>
                       )}
                     </div>
                   </button>
@@ -179,7 +182,7 @@ export default function CounterpartyLoanSheet({ open, counterpartyId = null, nam
                         <div key={`${r.date}-${r.amount}-${r.accountId}-${i}`} className="flex items-center gap-2 text-[13px]">
                           <span className="text-text-tertiary tabular-nums flex-none">{formatMd(r.date)}</span>
                           <span className="text-text-secondary truncate flex-1">{accName(r.accountId)}</span>
-                          <span className="tabular-nums flex-none">NT$ {formatNumber(r.amount)}</span>
+                          <span className="tabular-nums flex-none">{formatAmount(r.amount, opt)}</span>
                           <button
                             onClick={() => delRepayment(tx, r)}
                             className="w-7 h-7 flex-none flex items-center justify-center text-text-tertiary"

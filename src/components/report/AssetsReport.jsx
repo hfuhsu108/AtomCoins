@@ -35,8 +35,7 @@ export default function AssetsReport({ hidden }) {
     const cutoff = rangeDays > 0 ? addDays(todayStr(), -rangeDays) : ''
     return snapshots
       .filter((s) => s.date && (!cutoff || s.date >= cutoff))
-      .slice()
-      .sort((a, b) => (a.date < b.date ? -1 : 1))
+      .toSorted((a, b) => (a.date < b.date ? -1 : 1))
   }, [snapshots, rangeDays])
 
   const first = series[0]

@@ -1,4 +1,4 @@
-import { formatAmount, formatBalance, formatSigned, formatNumber } from '../../lib/format'
+import { formatAmount, formatBalance, formatSigned, formatNumber, MASK_SHORT } from '../../lib/format'
 import { formatMd } from '../../lib/date'
 import { dividendNetAmount } from '../../lib/engine'
 import PreviewSheet, { PreviewRow } from '../PreviewSheet'
@@ -15,6 +15,8 @@ const TITLE = { holding: '持股', txn: '股票交易', realized: '已實現損�
 export default function StockPreview({ item, kind, accMap = {}, brokerMap = {}, hidden, onClose, onOpen }) {
   if (!item) return null
   const opt = { hidden }
+  // 股數跟著遮，理由同 StockPanel：乘上公開的股價就能還原金額
+  const sharesText = `${hidden ? MASK_SHORT : formatNumber(item.shares)} 股`
   const isDividend = kind === 'txn' && item.side === 'dividend'
 
   return (
@@ -41,7 +43,7 @@ export default function StockPreview({ item, kind, accMap = {}, brokerMap = {}, 
       {kind === 'holding' && (
         <>
           <PreviewRow label="證券帳戶" value={accMap[item.securitiesAccountId]?.name} />
-          <PreviewRow label="股數" value={`${formatNumber(item.shares)} 股`} />
+          <PreviewRow label="股數" value={sharesText} />
           <PreviewRow label="平均成本" value={formatNumber(item.avgCost, 2)} />
           <PreviewRow label="總成本" value={formatBalance(item.costBasis, opt)} />
           <PreviewRow
@@ -87,7 +89,7 @@ export default function StockPreview({ item, kind, accMap = {}, brokerMap = {}, 
             cls="font-semibold text-brand"
           />
           {item.shares > 0 && (
-            <PreviewRow label="配股" value={`${formatNumber(item.shares)} 股（不增加成本）`} />
+            <PreviewRow label="配股" value={`${sharesText}（不增加成本）`} />
           )}
           <PreviewRow label="證券帳戶" value={accMap[item.securitiesAccountId]?.name} />
           <PreviewRow label="入帳銀行" value={accMap[item.settlementBankId]?.name} />
@@ -104,7 +106,7 @@ export default function StockPreview({ item, kind, accMap = {}, brokerMap = {}, 
           />
           <PreviewRow label="成交日" value={formatMd(item.tradeDate)} />
           <PreviewRow label="交割日" value={formatMd(item.settlementDate)} />
-          <PreviewRow label="股數" value={`${formatNumber(item.shares)} 股`} />
+          <PreviewRow label="股數" value={sharesText} />
           <PreviewRow label="成交價" value={formatNumber(item.price, 2)} />
           <PreviewRow label="價金" value={formatAmount(Math.round(item.shares * item.price), opt)} />
           <PreviewRow label="手續費" value={formatAmount(item.fee ?? 0, opt)} />
@@ -120,7 +122,7 @@ export default function StockPreview({ item, kind, accMap = {}, brokerMap = {}, 
       {kind === 'realized' && (
         <>
           <PreviewRow label="賣出日" value={formatMd(item.date)} />
-          <PreviewRow label="股數" value={`${formatNumber(item.shares)} 股`} />
+          <PreviewRow label="股數" value={sharesText} />
           <PreviewRow label="淨收入" value={formatBalance(item.proceeds, opt)} />
           <PreviewRow label="成本" value={formatBalance(item.cost, opt)} />
           <PreviewRow

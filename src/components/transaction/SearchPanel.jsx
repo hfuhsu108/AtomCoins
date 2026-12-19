@@ -108,7 +108,7 @@ export default function SearchPanel({ txns, categories, accounts, lookups, hidde
 
   // 合計要帶 criteria：有標籤條件時只加總命中的拆帳列（見 search.js）
   const totals = useMemo(() => searchTotals(filtered, { tagIds }), [filtered, tagIds])
-  const sorted = useMemo(() => [...filtered].sort(byNewest), [filtered])
+  const sorted = useMemo(() => filtered.toSorted(byNewest), [filtered])
   const days = useMemo(() => groupByDate(sorted.slice(0, CAP)), [sorted])
 
   const selectedCat = categoryId ? categories.find((c) => c.id === categoryId) : null

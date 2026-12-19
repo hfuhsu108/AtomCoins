@@ -5,7 +5,8 @@ import { useCollection } from '../../db/DataProvider'
 import { setSortOrders } from '../../db/repo'
 import { useAsyncAction, settle } from '../../hooks/useAsyncAction'
 import { counterpartyLoanStats } from '../../lib/engine'
-import { formatNumber } from '../../lib/format'
+import { formatNumber, MASK } from '../../lib/format'
+import { useHiddenAmount } from '../HiddenAmountProvider'
 import { ReorderBtns } from './CategoryManager'
 import CounterpartyEditSheet from './CounterpartyEditSheet'
 
@@ -15,9 +16,10 @@ export default function CounterpartyManager() {
   const txns = useCollection('transactions')
   const [sheet, setSheet] = useState(undefined) // undefined=關閉／null=新增／物件=編輯
   const { run } = useAsyncAction()
+  const { hidden } = useHiddenAmount()
 
   const list = useMemo(
-    () => [...counterparties].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)),
+    () => counterparties.toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)),
     [counterparties],
   )
   // 未結清摘要：讓使用者刪除前就看得出哪些對象還有帳沒清
@@ -78,8 +80,8 @@ export default function CounterpartyManager() {
                   <div className="text-xs text-text-tertiary tabular-nums">
                     {st
                       ? [
-                        st.receivable > 0 ? `應收 ${formatNumber(st.receivable)}` : null,
-                        st.payable > 0 ? `應付 ${formatNumber(st.payable)}` : null,
+                        st.receivable > 0 ? `應收 ${hidden ? MASK : formatNumber(st.receivable)}` : null,
+                        st.payable > 0 ? `應付 ${hidden ? MASK : formatNumber(st.payable)}` : null,
                       ].filter(Boolean).join('・')
                       : '無未結清'}
                   </div>

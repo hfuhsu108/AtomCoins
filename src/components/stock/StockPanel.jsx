@@ -9,7 +9,7 @@ import { upsertStockPrice } from '../../db/repo'
 import { useAsyncAction, settle } from '../../hooks/useAsyncAction'
 import useSyncPrices from '../../hooks/useSyncPrices'
 import { filterStockTxns, filterBySymbol } from '../../lib/search'
-import { formatNumber, formatBalance, formatSigned } from '../../lib/format'
+import { formatNumber, formatBalance, formatSigned, MASK, MASK_SHORT } from '../../lib/format'
 import { todayStr, formatMd, formatDateTime } from '../../lib/date'
 import useDeleteTransaction from '../../hooks/useDeleteTransaction'
 import Sheet from '../Sheet'
@@ -52,6 +52,8 @@ export default function StockPanel({
 
   const asOf = todayStr()
   const opt = { hidden }
+  // 列上的次要數字（股數、費用、成本）。股數也要遮：現價是公開資訊，股數 × 現價就能還原市值
+  const subText = (n) => (hidden ? MASK_SHORT : formatNumber(n))
 
   const { holdings, realized, dividends } = useMemo(
     () => computeHoldings(stockTxns, prices, { asOf }),
@@ -100,7 +102,7 @@ export default function StockPanel({
   // 交易紀錄依 tradeDate 新到舊（再套關鍵字：代號／股名／備註／券商名）
   const sortedTxns = useMemo(
     () => filterStockTxns(
-      [...scopedTxns].sort((a, b) => {
+      scopedTxns.toSorted((a, b) => {
         if (a.tradeDate !== b.tradeDate) return a.tradeDate < b.tradeDate ? 1 : -1
         return (a.createdAt ?? '') < (b.createdAt ?? '') ? 1 : -1
       }),
@@ -112,7 +114,7 @@ export default function StockPanel({
 
   // 已實現依賣出日新到舊
   const sortedRealized = useMemo(
-    () => filterBySymbol([...scopedRealized].sort((a, b) => (a.date < b.date ? 1 : -1)), keyword),
+    () => filterBySymbol(scopedRealized.toSorted((a, b) => (a.date < b.date ? 1 : -1)), keyword),
     [scopedRealized, keyword],
   )
 
@@ -229,7 +231,7 @@ export default function StockPanel({
                         <span className="text-[13px] text-text-secondary truncate">{h.name}</span>
                       </div>
                       <div className="text-xs text-text-tertiary tabular-nums mt-0.5">
-                        {formatNumber(h.shares)} 股 · 均價 {formatNumber(h.avgCost, 2)}
+                        {subText(h.shares)} 股 · 均價 {formatNumber(h.avgCost, 2)}
                         {h.hasPrice
                           ? ` · 現價 ${formatNumber(h.price, 2)}${h.priceDate ? `（${formatMd(h.priceDate)}）` : ''}`
                           : ' · 未設定現價'}
@@ -310,11 +312,11 @@ export default function StockPanel({
                         <>
                           {formatMd(t.tradeDate)} 除息
                           {t.cashPerShare ? ` · 每股 ${formatNumber(t.cashPerShare, 2)}` : ''}
-                          {t.shares > 0 ? ` · 配股 ${formatNumber(t.shares)} 股` : ''}
+                          {t.shares > 0 ? ` · 配股 ${subText(t.shares)} 股` : ''}
                         </>
                       ) : (
                         <>
-                          {formatMd(t.tradeDate)} · {formatNumber(t.shares)} 股 @ {formatNumber(t.price, 2)}
+                          {formatMd(t.tradeDate)} · {subText(t.shares)} 股 @ {formatNumber(t.price, 2)}
                           {broker ? ` · ${broker.name}` : ''}
                         </>
                       )}
@@ -326,14 +328,16 @@ export default function StockPanel({
                         ? 'text-brand'
                         : isBuy ? 'text-[var(--color-stock-buy)]' : 'text-[var(--color-stock-sell)]'
                     }`}>
-                      {sharesOnly
-                        ? `+${formatNumber(t.shares)} 股`
-                        : `${isBuy ? '−' : '+'}NT$ ${formatNumber(cash)}`}
+                      {hidden
+                        ? MASK
+                        : sharesOnly
+                          ? `+${formatNumber(t.shares)} 股`
+                          : `${isBuy ? '−' : '+'}NT$ ${formatNumber(cash)}`}
                     </div>
                     <div className="text-[11px] text-text-tertiary tabular-nums mt-0.5">
                       {isDiv
-                        ? `匯費 ${formatNumber(t.fee ?? 0)}${t.tax ? ` · 補充保費 ${formatNumber(t.tax)}` : ''}`
-                        : `手續費 ${formatNumber(t.fee ?? 0)}${!isBuy ? ` · 稅 ${formatNumber(t.tax ?? 0)}` : ''}`}
+                        ? `匯費 ${subText(t.fee ?? 0)}${t.tax ? ` · 補充保費 ${subText(t.tax)}` : ''}`
+                        : `手續費 ${subText(t.fee ?? 0)}${!isBuy ? ` · 稅 ${subText(t.tax ?? 0)}` : ''}`}
                     </div>
                   </div>
                 </button>
@@ -369,7 +373,7 @@ export default function StockPanel({
                   <div className="flex-1 min-w-0">
                     <div className="text-[15px] font-medium">{r.symbol}</div>
                     <div className="text-xs text-text-tertiary tabular-nums mt-0.5">
-                      {formatMd(r.date)} · {formatNumber(r.shares)} 股 · 淨收入 {formatNumber(r.proceeds)} · 成本 {formatNumber(r.cost)}
+                      {formatMd(r.date)} · {subText(r.shares)} 股 · 淨收入 {subText(r.proceeds)} · 成本 {subText(r.cost)}
                     </div>
                   </div>
                   <span className={`text-[15px] font-bold tabular-nums ${

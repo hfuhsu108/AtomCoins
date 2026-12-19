@@ -80,7 +80,7 @@
 
 ## 3.7 Invoice 發票（載具匣）
 
-`id` / `invoiceNumber` / `invoiceDate` date / `merchant?` / `totalAmount` int / `carrierId?`(手機條碼載具) / `status` enum(`inbox` `recorded` `ignored`) / `transactionId` ref→Transaction?(**1 張發票→1 筆記錄**) / `lineItems?: array<{name, qty, unitPrice, amount}>`(**選配參考**，自載具帶入，僅供拆帳時對照) / `source` enum(`carrier_api` `manual`) / `createdAt` / `updatedAt`。
+`id` / `invoiceNumber` / `invoiceDate` date / `merchant?` / `totalAmount` int / `carrierId?`(手機條碼載具) / `status` enum(`inbox` `recorded` `ignored`) / `transactionId` ref→Transaction?(**1 張發票→1 筆記錄**) / `lineItems?: array<{name, qty, unitPrice, amount}>`(**選配參考**，自載具帶入，僅供拆帳時對照) / `originalCurrency?` / `originalAmount?` decimal(外幣發票才有；此時 `totalAmount` 與品項是概算台幣) / `source` enum(`carrier_api` `manual`) / `createdAt` / `updatedAt`。
 
 ## 3.8 Broker 券商設定
 
@@ -157,11 +157,17 @@
 
 > **為何獨立 collection 而非寫回 invoice**：爬蟲 `firestore_upload.py` 對 `status='inbox'` 的發票是整份 `set()` 覆寫（無 merge），任何掛在 invoice 文件上的欄位，隔天同步就會被洗掉。
 >
-> **產生方式**（`functions/index.js` `classifyInbox`）兩層：① 歷史比對——`suggestFromHistory`（`src/lib/autoCategory.js`，經 `copy-shared.mjs` 與前端共用同一份）依 `resolveMerchant` 後的商家找歷史 `expense` 交易，取最常用 `splits[].categoryId`，排除「未分類」；② 歷史沒命中的新商家才送 OpenAI（`gpt-5-nano` ＋ structured outputs `strict:true`，單次上限 30 張）。寫入前一律驗證 `categoryId` 仍存在於分類樹。
+> **產生方式**（`functions/index.js` `classifyInbox`）兩層：① 歷史比對——`suggestFromHistory`（`src/lib/autoCategory.js`，經 `copy-shared.mjs` 與前端共用同一份）依 `resolveMerchant` 後的商家找歷史 `expense` 交易，取最常用 `splits[].categoryId`，排除「未分類」；② 歷史沒命中的新商家才送 OpenAI（`gpt-6-luna` ＋ structured outputs `strict:true`，單次上限 30 張）。寫入前一律驗證 `categoryId` 仍存在於分類樹。
 >
 > **觸發**：爬蟲同步完（`onScraperStatus`，與推播偏好無關）自動跑；發票匣「分析」鈕呼叫 `suggestInvoiceCategories` callable 手動跑。已有建議的發票會被略過，重跑不重複計費。
 >
 > **消費端**：`InvoicePanel` 算出顯示用 view 傳給 `InvoiceRow`（未歸帳列顯示分類 chip 與來源標記）；歸帳時 `stateFromInvoice` 預填 `splits[0].categoryId`，**仍須使用者按儲存才成立**。`recordInvoice` 於同一 writeBatch 刪除該建議。**刻意不進 `COLLECTIONS`（改列 `DERIVED_COLLECTIONS`）**：需要即時訂閱但屬衍生資料，不應混入備份匯出。
+
+## 3.18 發票存摺同步（docs/11，2026-12-19）
+
+- **serverSecrets**：`serverSecrets/{uid}` `{ key, importFrom, savedAt }`。刻意不在 `users/{uid}` 底下，rules 沒有放行即一律拒絕，只有 Cloud Functions 讀得到；不進備份。`importFrom` 之前的發票不新增，換金鑰時沿用。
+- **invosStatus**：`users/{uid}/meta/invosStatus` `{ configured, expiresAt, savedAt, ok, error, errorCode, lastRunAt, lastOkAt, fetched, created, refilled, reclassify }`，不含金鑰。
+- **pushLog** 另有 `invos|{expiresAt}|{d14|d3|expired}`（各一次）與 `invos|invalid`（≥72h 才再發），共用 `invoice` 推播開關。
 
 ## 列舉值總表
 

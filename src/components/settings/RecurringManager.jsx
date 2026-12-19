@@ -31,7 +31,7 @@ export default function RecurringManager() {
   const { run, error } = useAsyncAction()
   const { confirm, confirmElement } = useConfirm()
 
-  const list = rules.slice().sort((a, b) => (a.nextDate < b.nextDate ? -1 : 1))
+  const list = rules.toSorted((a, b) => (a.nextDate < b.nextDate ? -1 : 1))
 
   const remove = async (r) => {
     if (

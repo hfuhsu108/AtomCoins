@@ -994,8 +994,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
       {showTemplateChips && (
         <div className="flex gap-2 px-3.5 py-2 bg-surface border-b border-line overflow-x-auto flex-none">
           {templates
-            .slice()
-            .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+            .toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
             .map((t) => (
               <button
                 key={t.id}
@@ -1066,6 +1065,12 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         {/* type-specific body */}
         {isExpenseLike && (
           <div className="p-3.5">
+            {/* 外幣發票的台幣是概算匯率，與信用卡實際請款會有落差，要提醒使用者改 */}
+            {initialInvoice?.originalCurrency && (
+              <p className="mb-3 px-3.5 py-2 text-[13px] text-warning-text bg-warning-bg rounded-modal">
+                原幣 {initialInvoice.originalCurrency} {initialInvoice.originalAmount}，台幣為概算，請以信用卡帳單為準
+              </p>
+            )}
             {/* 歸帳時列出發票明細，供手動拆帳對照（唯讀，docs/01：明細僅供參考）*/}
             {initialInvoice?.lineItems?.length > 0 && (
               <div className="mb-3 bg-surface border border-line rounded-modal overflow-hidden">

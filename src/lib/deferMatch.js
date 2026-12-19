@@ -16,8 +16,7 @@ export function findDeferCombos(charges, bankTotal) {
   const appTotal = charges.reduce((s, t) => s + signed(t), 0)
   const diff = appTotal - bankTotal
   const candidates = charges
-    .slice()
-    .sort((a, b) => (a.tradeDate < b.tradeDate ? 1 : a.tradeDate > b.tradeDate ? -1 : 0))
+    .toSorted((a, b) => (a.tradeDate < b.tradeDate ? 1 : a.tradeDate > b.tradeDate ? -1 : 0))
     .slice(0, MAX_CANDIDATES)
   const searched = candidates.length
   if (diff <= 0) return { diff, combos: [], comboCount: 0, searched }

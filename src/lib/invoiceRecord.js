@@ -20,11 +20,12 @@ export function invoiceItemsSummary(invoice) {
 
 // 「直接歸帳」：分類與帳戶兩個建議都篤定時，不開表單直接記一筆。回傳 { tx, account } 或 null。
 // 任一條不成立就回 null，列上只留原本的「歸帳」——寧可多點一次，也不記錯帳。
+//   幣別：外幣發票的台幣只是概算，必須開表單讓使用者對過帳單金額
 //   分類：建議 confidence 為 high、每列分類都還在（沒被刪或封存）、合計等於發票原額
 //   帳戶：歷史同商家 ≥3 筆用同一帳戶（suggestAccountFromHistory 的 high），且帳戶未封存
 export function quickRecordPlan(invoice, { suggestion, transactions, invoices, aliases, categories, accounts }) {
   const total = invoice?.totalAmount ?? 0
-  if (!(total > 0) || !invoice.invoiceDate) return null
+  if (!(total > 0) || !invoice.invoiceDate || invoice.originalCurrency) return null
   if (suggestion?.confidence !== 'high') return null
 
   const rows = suggestion.splits?.length

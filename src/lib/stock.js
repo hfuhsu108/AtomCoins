@@ -79,8 +79,7 @@ export function computeHoldings(stockTxns, prices, { asOf = todayStr() } = {}) {
   const pm = priceMap(prices)
   const sorted = (stockTxns ?? [])
     .filter((s) => !asOf || s.tradeDate <= asOf)
-    .slice()
-    .sort((a, b) => {
+    .toSorted((a, b) => {
       if (a.tradeDate !== b.tradeDate) return a.tradeDate < b.tradeDate ? -1 : 1
       // 同日依 SIDE_ORDER：補登交易 createdAt 反序時，避免賣出先於買進處理造成 avgCost=0、已實現損益全額錯算
       if (a.side !== b.side) return (SIDE_ORDER[a.side] ?? 0) - (SIDE_ORDER[b.side] ?? 0)

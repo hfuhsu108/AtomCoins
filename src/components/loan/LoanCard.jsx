@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faHandHoldingDollar, faChevronRight, faUser } from '@fortawesome/free-solid-svg-icons'
 import { useCollection } from '../../db/DataProvider'
 import { counterpartyLoanStats } from '../../lib/engine'
-import { formatSigned, formatNumber } from '../../lib/format'
+import { formatSigned, formatNumber, MASK } from '../../lib/format'
 import CounterpartyLoanSheet from './CounterpartyLoanSheet'
 
 // 首頁借貸卡：依對象列出未結清的應收應付與淨額，點進去看明細／登錄還款／一次結清。
@@ -48,9 +48,9 @@ export default function LoanCard({ txns, accounts, asOf, opt }) {
                 <span className="flex-1 min-w-0">
                   <span className="block text-[15px] font-medium truncate">{nameOf(r.counterpartyId)}</span>
                   <span className="block text-xs text-text-tertiary tabular-nums">
-                    {r.receivable > 0 && `應收 ${formatNumber(r.receivable)}`}
+                    {r.receivable > 0 && `應收 ${opt?.hidden ? MASK : formatNumber(r.receivable)}`}
                     {r.receivable > 0 && r.payable > 0 && '・'}
-                    {r.payable > 0 && `應付 ${formatNumber(r.payable)}`}
+                    {r.payable > 0 && `應付 ${opt?.hidden ? MASK : formatNumber(r.payable)}`}
                   </span>
                 </span>
                 <span

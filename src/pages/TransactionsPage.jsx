@@ -123,6 +123,8 @@ export default function TransactionsPage() {
           const tot = (t.splits ?? []).reduce((s, sp) => s + sp.amount, 0)
           if (t.type === 'income') dayIn += tot
           else if (t.type === 'expense') dayOut += tot
+          // 轉帳手續費算支出（本金不算），與 monthlySummary 同口徑，每日加總才會等於月支出
+          else if (t.type === 'transfer' && t.fee) dayOut += t.fee
         }
         return { date, items, dayIn, dayOut }
       })

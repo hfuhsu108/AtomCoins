@@ -295,6 +295,7 @@ export default function HomePage() {
         reminders={reminders}
         cardDues={cardDues}
         shortfalls={shortfalls}
+        opt={opt}
         onClose={() => setRemindersOpen(false)}
       />
     </div>
@@ -311,7 +312,7 @@ function NotifySection({ title, children }) {
 }
 
 // 通知區（階段 7 擴充）：卡費到期／交割缺口／週期提醒 三節，空節不顯示
-function NotificationsSheet({ open, reminders, cardDues, shortfalls, onClose }) {
+function NotificationsSheet({ open, reminders, cardDues, shortfalls, opt, onClose }) {
   const navigate = useNavigate()
   const total = reminders.length + cardDues.length + shortfalls.length
   const go = (to) => {
@@ -340,12 +341,12 @@ function NotificationsSheet({ open, reminders, cardDues, shortfalls, onClose }) 
                     </div>
                     <div className="text-xs text-text-tertiary tabular-nums">
                       {d.autoPay
-                        ? `${formatMd(d.dueDate)} 自動扣款 ${formatAmount(d.amount)}・確認${d.debitAccount?.name ?? '扣繳帳戶'}餘額`
-                        : `應繳 ${formatAmount(d.amount)}・截止 ${formatMd(d.dueDate)}`}
+                        ? `${formatMd(d.dueDate)} 自動扣款 ${formatAmount(d.amount, opt)}・確認${d.debitAccount?.name ?? '扣繳帳戶'}餘額`
+                        : `應繳 ${formatAmount(d.amount, opt)}・截止 ${formatMd(d.dueDate)}`}
                     </div>
                   </div>
                   <button
-                    onClick={() => go(`/card/${d.account.id}`)}
+                    onClick={() => go(`/card/${d.account.id}?period=${d.periodEnd}`)}
                     className="h-[34px] px-3 rounded-btn bg-brand text-white text-[13px] font-semibold flex-none"
                   >
                     查看
@@ -364,7 +365,7 @@ function NotificationsSheet({ open, reminders, cardDues, shortfalls, onClose }) 
                   <div className="flex-1 min-w-0">
                     <div className="text-[15px] font-medium truncate">{s.bank?.name ?? '交割銀行'}</div>
                     <div className="text-xs text-text-tertiary tabular-nums">
-                      {formatMd(s.date)} 交割前需補 {formatAmount(s.shortfall)}
+                      {formatMd(s.date)} 交割前需補 {formatAmount(s.shortfall, opt)}
                     </div>
                   </div>
                   <button

@@ -47,6 +47,12 @@ export default function InvoicePreview({ invoice, aliases, hidden, onClose, onOp
         )}
       </div>
 
+      {invoice.originalCurrency && (
+        <PreviewRow
+          label="原幣金額"
+          value={hidden ? MASK_SHORT : `${invoice.originalCurrency} ${invoice.originalAmount}（台幣為概算）`}
+        />
+      )}
       <PreviewRow label="發票日期" value={formatMd(invoice.invoiceDate)} />
       {aliased && <PreviewRow label="原始商家名" value={invoice.merchant} cls="text-text-secondary text-[13px]" />}
       <PreviewRow label="發票號碼" value={invoice.invoiceNumber} />

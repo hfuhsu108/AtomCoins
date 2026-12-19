@@ -62,7 +62,7 @@ export function buildTransactionsCsv({ transactions, accounts, categories, tags,
   }
 
   const rows = []
-  const sorted = [...transactions].sort((a, b) =>
+  const sorted = transactions.toSorted((a, b) =>
     a.tradeDate === b.tradeDate ? (a.createdAt ?? '') < (b.createdAt ?? '') ? -1 : 1 : a.tradeDate < b.tradeDate ? -1 : 1,
   )
 

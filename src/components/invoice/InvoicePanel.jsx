@@ -5,7 +5,7 @@ import { faPlus, faCircleCheck, faTriangleExclamation, faRotate, faRotateLeft, f
 import { httpsCallable } from 'firebase/functions'
 import { functions } from '../../lib/firebase'
 import { useCollection } from '../../db/DataProvider'
-import { useScraperStatus } from '../../hooks/useScraperStatus'
+import { useInvoiceSyncStatus } from '../../hooks/useScraperStatus'
 import { filterInvoices } from '../../lib/search'
 import { useAsyncAction, settle } from '../../hooks/useAsyncAction'
 import { updateInvoice, recordInvoice, unrecordInvoice, updateSettings } from '../../db/repo'
@@ -35,7 +35,7 @@ export default function InvoicePanel({ hidden, keyword = '' }) {
   const suggestions = useCollection('invoiceSuggestions')
   const transactions = useCollection('transactions')
   const accounts = useCollection('accounts')
-  const status = useScraperStatus()
+  const status = useInvoiceSyncStatus()
   const [sub, setSub] = useState('inbox') // inbox | processed
   const [preview, setPreview] = useState(null) // 單擊預覽中的發票
   // 發票編輯 sheet：undefined=關閉、null=手動新增、發票物件=編輯
@@ -215,7 +215,7 @@ export default function InvoicePanel({ hidden, keyword = '' }) {
 
   return (
     <>
-      {/* 爬蟲同步狀態條 */}
+      {/* 同步狀態條 */}
       <SyncBar
         status={status}
         onAdd={() => setEditTarget(null)}
@@ -264,7 +264,7 @@ export default function InvoicePanel({ hidden, keyword = '' }) {
           <EmptyState
             icon={faReceipt}
             title={sub === 'inbox' ? '尚無待歸帳發票' : '尚無已處理的發票'}
-            hint={sub === 'inbox' ? '爬蟲每日自動抓取，也可用上方「手動新增」' : undefined}
+            hint={sub === 'inbox' ? '每日自動同步，也可用上方「手動新增」' : undefined}
           />
         )
       ) : (

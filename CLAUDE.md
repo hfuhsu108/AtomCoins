@@ -15,9 +15,9 @@
 | 樣式 | Tailwind CSS |
 | 建置 | Vite 正式專案（非單檔 HTML），含 PWA service worker |
 | 資料庫 | **Firestore**（`users/{uid}/…`，persistentLocalCache 離線快取；架構決策見 `docs/07`） |
-| 圖示 | Font Awesome 6（全站統一） |
+| 圖示 | Font Awesome 7（`@fortawesome/*`，全站統一） |
 | 字體 | Noto Sans TC |
-| 部署 | GitHub Pages（靜態，子路徑 `username.github.io/repo/`） |
+| 部署 | GitHub Pages（靜態，子路徑 `/AtomCoins/`） |
 | 股價來源 | TWSE 每日收盤，經 Google Apps Script web app 當 proxy 回避 CORS |
 | 雲端同步 | Firestore 原生即時同步 |
 | 登入 | Firebase Auth（Google 登入） |
@@ -38,9 +38,9 @@
 - `id` 用字串（ULID／nanoid，離線可產生、不撞號）。
 - 日期一律 `YYYY-MM-DD`。
 - 僅 TWD；`currency` 欄位保留但不做匯率。
-- GitHub Pages 子路徑：`vite.config.js` 設 `base: '/<repo-name>/'`；路由用 HashRouter（或 `404.html` redirect）。
+- GitHub Pages 子路徑：`vite.config.js` 的 `base: '/AtomCoins/'`；路由用 `HashRouter`（`src/App.jsx`）。
 - PWA 用 `vite-plugin-pwa`；`manifest.scope` 與 `start_url` 對齊子路徑。
-- 機密分層（詳見 `docs/07 §3`）：Firebase web config 屬**公開值**（防線在 security rules），與 GAS 股價 proxy 網址（`src/lib/priceSync.js` 的 `GAS_STOCK_PROXY_URL`，2026-07-02 決策）同樣刻意寫死於原始碼。**真機密**絕不進 repo：爬蟲的財政部帳密放 repo 外爬蟲資料夾的 `.env`；OpenAI key 放 Firebase Secret Manager（`functions/index.js` 以 `defineSecret('OPENAI_API_KEY')` 讀取）；firebase-admin 走 gcloud ADC，不下載 service account 金鑰。
+- 機密分層（詳見 `docs/07 §3`）：Firebase web config 屬**公開值**（防線在 security rules），與 GAS 股價 proxy 網址（`src/lib/priceSync.js` 的 `GAS_STOCK_PROXY_URL`，2026-07-02 決策）同樣刻意寫死於原始碼。**真機密**絕不進 repo：爬蟲的財政部帳密放 repo 外爬蟲資料夾的 `.env`；發票存摺金鑰由設定頁填入、存 Firestore `serverSecrets/{uid}`（rules 未放行，前端讀不到，絕不寫進 log）；OpenAI key 放 Firebase Secret Manager（`functions/index.js` 以 `defineSecret('OPENAI_API_KEY')` 讀取）；firebase-admin 走 gcloud ADC，不下載 service account 金鑰。
 
 ## 開發節奏（專案特定，與全域 CLAUDE.md 規則並行）
 
@@ -63,10 +63,11 @@
 | [docs/design-brief.md](docs/design-brief.md) | **給 Claude Design 的介面設計 brief**（design tokens、元件、狀態、寫實範例資料；自我包含可整份貼上） |
 | [docs/08-fix-plan.md](docs/08-fix-plan.md) | **2026-07-06 健檢修復計畫**：7 個批次（資料一致性／錯誤處理／拆帳顯示展開／防呆／UX／確認框／打磨）＋進度追蹤表＋各批次自包含開場 prompt |
 | [docs/09-features-plan.md](docs/09-features-plan.md) | **2026-07-20 功能擴充計畫**（MOZE 比對後選定）：7 個批次（搜尋篩選＋快照先行／範本／商家別名／年報表／日曆＋熱力圖／淨資產趨勢／Web Push 推播）＋進度表＋各批次自包含開場 prompt |
+| [docs/11-invos-sync-plan.md](docs/11-invos-sync-plan.md) | **2026-12-19 發票存摺同步**（取代本機爬蟲）：定案、檔案位置、注意事項、上線進度 |
 
 ## 現況
 
-- 線上 **v1.9.0**（2026-09-16）：`https://hfuhsu108.github.io/AtomCoins/`，push master 由 GitHub Actions 自動部署。各版內容見 `CHANGELOG.md`；各批次的實作細節、拍板理由與驗收結果見 `docs/07`、`docs/08`、`docs/09`（含「後續調整」與「部署與真機驗收」）。
+- 線上：`https://hfuhsu108.github.io/AtomCoins/`，push master 由 GitHub Actions 自動部署；目前版號與各版內容以 `CHANGELOG.md` 最上面一節為準。各批次的實作細節、拍板理由與驗收結果見 `docs/07`、`docs/08`、`docs/09`（含「後續調整」與「部署與真機驗收」）。
 - 路線圖階段 0–7、健檢修復（docs/08 批次 1–7）、功能擴充（docs/09 批次 1–7 與「後續調整」至第十批）皆已完成。CSV 發票匯入已取消（見 docs/09）。
 - 第四批（AI 發票分類等，v1.1.3）已於 2026-07-26 上線並實測通過（見 memory `icon-picker-and-ai-category.md`），無待辦。
 

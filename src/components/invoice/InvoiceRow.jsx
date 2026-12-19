@@ -53,6 +53,11 @@ export default function InvoiceRow({ invoice, aliases, suggestion = null, hidden
                 <span className="opacity-60">{suggestion.source === 'ai' ? 'AI' : '歷史'}</span>
               </span>
             )}
+            {invoice.originalCurrency && (
+              <span className="flex-none tabular-nums">
+                {hidden ? invoice.originalCurrency : `${invoice.originalCurrency} ${invoice.originalAmount}`}
+              </span>
+            )}
             {invoice.carrierId && <span className="truncate">{invoice.carrierId}</span>}
           </div>
         </div>

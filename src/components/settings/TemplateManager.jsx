@@ -6,6 +6,7 @@ import { updateTemplate, deleteTemplate } from '../../db/repo'
 import { useAsyncAction, settle } from '../../hooks/useAsyncAction'
 import { useConfirm } from '../ConfirmSheet'
 import { formatAmount } from '../../lib/format'
+import { useHiddenAmount } from '../HiddenAmountProvider'
 import EmptyState from '../EmptyState'
 import Sheet from '../Sheet'
 import SwipeRow from '../SwipeRow'
@@ -14,19 +15,19 @@ import TransactionForm from '../transaction/TransactionForm'
 const TX_TYPE_LABEL = { expense: '支出', income: '收入', transfer: '轉帳', receivable: '應收', payable: '應付' }
 
 // 範本摘要行（docs/09 批次 2）：型別＋分類／帳戶／對象＋金額
-function templateSummary(t, { catById, accById, cpById }) {
+function templateSummary(t, { catById, accById, cpById }, opt) {
   const p = t.payload ?? {}
   const parts = [TX_TYPE_LABEL[p.type] ?? '']
   if (p.type === 'expense' || p.type === 'income') {
     const names = (p.splits ?? []).map((s) => catById[s.categoryId]?.name).filter(Boolean)
     if (names.length) parts.push(names.join('、'))
     const sum = (p.splits ?? []).reduce((a, s) => a + (s.amount ?? 0), 0)
-    if (sum > 0) parts.push(formatAmount(sum))
+    if (sum > 0) parts.push(formatAmount(sum, opt))
   } else if (p.type === 'transfer') {
     parts.push(`${accById[p.fromAccountId]?.name ?? '?'} → ${accById[p.toAccountId]?.name ?? '?'}`)
   } else {
     if (p.counterpartyId) parts.push(cpById[p.counterpartyId]?.name ?? '')
-    if (p.amount > 0) parts.push(formatAmount(p.amount))
+    if (p.amount > 0) parts.push(formatAmount(p.amount, opt))
   }
   return parts.filter(Boolean).join(' · ')
 }
@@ -42,6 +43,7 @@ export default function TemplateManager() {
   const [form, setForm] = useState(undefined) // undefined=關閉／null=新增／物件=編輯內容
   const [renaming, setRenaming] = useState(null)
   const { run, error } = useAsyncAction()
+  const { opt } = useHiddenAmount()
   const { confirm, confirmElement } = useConfirm()
 
   const lookups = {
@@ -50,7 +52,7 @@ export default function TemplateManager() {
     cpById: Object.fromEntries(counterparties.map((c) => [c.id, c])),
   }
 
-  const list = templates.slice().sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+  const list = templates.toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
 
   const remove = async (t) => {
     if (await confirm({ title: '刪除範本', message: `刪除範本「${t.name}」？`, danger: true })) {
@@ -90,7 +92,7 @@ export default function TemplateManager() {
               </span>
               <div className="flex-1 min-w-0">
                 <div className="text-[15px] font-medium truncate">{t.name}</div>
-                <div className="text-xs text-text-tertiary truncate">{templateSummary(t, lookups)}</div>
+                <div className="text-xs text-text-tertiary truncate">{templateSummary(t, lookups, opt)}</div>
               </div>
             </button>
           </SwipeRow>

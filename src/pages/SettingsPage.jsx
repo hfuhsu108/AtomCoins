@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faPlus, faChevronRight, faChevronLeft, faTrashCan, faRepeat, faPercent, faFileArrowDown, faBookmark, faStore, faWallet, faCloud, faTag, faTags, faBell, faUserGroup, faMagnifyingGlass, faXmark, faCircleHalfStroke } from '@fortawesome/free-solid-svg-icons'
+import { faPlus, faChevronRight, faChevronLeft, faTrashCan, faRepeat, faPercent, faFileArrowDown, faBookmark, faStore, faWallet, faCloud, faTag, faTags, faBell, faUserGroup, faMagnifyingGlass, faXmark, faCircleHalfStroke, faReceipt } from '@fortawesome/free-solid-svg-icons'
 import { faGoogle } from '@fortawesome/free-brands-svg-icons'
 import { httpsCallable } from 'firebase/functions'
 import { useCollection, useAllCollections, useSettings } from '../db/DataProvider'
@@ -29,6 +30,7 @@ import Toggle from '../components/Toggle'
 import EmptyState from '../components/EmptyState'
 import RecurringManager from '../components/settings/RecurringManager'
 import TemplateManager from '../components/settings/TemplateManager'
+import InvosSettings from '../components/settings/InvosSettings'
 
 // build 時間以 ISO（UTC）注入，顯示時轉本地時區
 function formatBuiltAt(iso) {
@@ -87,6 +89,7 @@ const MENU_GROUPS = [
     title: '資料同步',
     items: [
       { key: 'cloud', label: '帳號與雲端同步', sub: '登入、多裝置同步', icon: faCloud },
+      { key: 'invos', label: '發票存摺', sub: '自動抓發票的金鑰、到期日、立即同步', icon: faReceipt },
       { key: 'backup', label: '備份匯出', sub: 'JSON／CSV 下載', icon: faFileArrowDown },
     ],
   },
@@ -103,7 +106,9 @@ export default function SettingsPage() {
   const merchantAliases = useCollection('merchantAliases')
 
   // 二層導覽：'menu' 或某子區塊 key
-  const [section, setSection] = useState('menu')
+  // 推播通知可用 ?section= 直接打開對應區塊（如金鑰到期提醒 → 發票存摺）
+  const [params] = useSearchParams()
+  const [section, setSection] = useState(() => (TITLES[params.get('section')] ? params.get('section') : 'menu'))
   // editing: undefined=關閉、null=新增、帳戶物件=編輯
   const [editing, setEditing] = useState(undefined)
   const [editingBroker, setEditingBroker] = useState(undefined)
@@ -172,7 +177,7 @@ export default function SettingsPage() {
   }
 
   const balances = accountBalances(accounts, txns, todayStr())
-  const sorted = [...accounts].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+  const sorted = accounts.toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
 
   function exportJson() {
     downloadFile(
@@ -591,6 +596,8 @@ export default function SettingsPage() {
 
       {section === 'push' && <PushSettings />}
 
+      {section === 'invos' && <InvosSettings />}
+
       <AccountEditSheet
         open={editing !== undefined}
         account={editing ?? null}
@@ -628,7 +635,7 @@ const DEFAULT_PUSH_PREFS = {
 
 const PUSH_SCENARIOS = [
   { key: 'daily', label: '每日記帳提醒', desc: '晚上 9 點，當天還沒記帳時提醒' },
-  { key: 'invoice', label: '新發票待歸帳', desc: '載具同步到新發票時' },
+  { key: 'invoice', label: '新發票待歸帳', desc: '同步到新發票時、發票存摺金鑰快到期時' },
   { key: 'card', label: '信用卡繳費', desc: '繳款日前 7 天、前 1 天、逾期' },
   { key: 'settlement', label: '交割款不足', desc: '股票交割日餘額不足時（每日）' },
   { key: 'recurring', label: '週期收支提醒', desc: '待確認提醒、明日自動扣款預告' },
