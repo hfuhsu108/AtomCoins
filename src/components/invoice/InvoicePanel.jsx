@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faPlus, faCircleCheck, faTriangleExclamation, faRotate, faRotateLeft, faWandMagicSparkles, faReceipt, faXmark, faPen, faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons'
+import { faPlus, faCircleCheck, faTriangleExclamation, faRotate, faRotateLeft, faWandMagicSparkles, faReceipt, faXmark, faPen, faArrowDown, faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons'
 import { httpsCallable } from 'firebase/functions'
 import { functions } from '../../lib/firebase'
 import { useCollection } from '../../db/DataProvider'
@@ -11,6 +11,7 @@ import { useAsyncAction, settle } from '../../hooks/useAsyncAction'
 import { updateInvoice, recordInvoice, unrecordInvoice, updateSettings } from '../../db/repo'
 import { quickRecordPlan } from '../../lib/invoiceRecord'
 import { newId } from '../../lib/id'
+import useKeptState from '../../hooks/useKeptState'
 import useUnseenInvoices from '../../hooks/useUnseenInvoices'
 import { nextSeenAt } from '../../lib/unseenInvoices'
 import { formatDateTime } from '../../lib/date'
@@ -36,7 +37,7 @@ export default function InvoicePanel({ hidden, keyword = '' }) {
   const transactions = useCollection('transactions')
   const accounts = useCollection('accounts')
   const status = useInvoiceSyncStatus()
-  const [sub, setSub] = useState('inbox') // inbox | processed
+  const [sub, setSub] = useKeptState('invoice.sub', 'inbox') // inbox | processed
   const [preview, setPreview] = useState(null) // 單擊預覽中的發票
   // 發票編輯 sheet：undefined=關閉、null=手動新增、發票物件=編輯
   const [editTarget, setEditTarget] = useState(undefined)
@@ -186,7 +187,9 @@ export default function InvoicePanel({ hidden, keyword = '' }) {
     run(async () => { await settle(unrecordInvoice(inv)) })
   }
 
-  // 左滑抽屜。列上只留「歸帳」那顆高頻正向動作，其餘按 status 收進這裡
+  const onRecord = (inv) => navigate(`/add?invoiceId=${inv.id}`)
+
+  // 左滑抽屜。列上只留一顆歸帳鈕（高頻正向動作），其餘按 status 收進這裡
   const rowActions = (inv) => {
     if (inv.status === 'recorded') {
       return [
@@ -206,6 +209,10 @@ export default function InvoicePanel({ hidden, keyword = '' }) {
     }
     // inbox：手動新增的才可編輯／刪除（誤加時用），爬蟲抓來的每日覆寫、改了也會被洗掉
     return [
+      // 列上是「直接歸帳」時沒有開表單的按鈕，入口補在這裡；一般列本來就有「歸帳」，不重複放
+      quickPlans.has(inv.id)
+        ? { key: 'record', label: '修改後歸帳', icon: faArrowDown, tone: 'brand', onClick: () => onRecord(inv) }
+        : null,
       inv.source === 'manual'
         ? { key: 'edit', label: '編輯', icon: faPen, tone: 'brand', onClick: () => setEditTarget(inv) }
         : null,
@@ -276,7 +283,7 @@ export default function InvoicePanel({ hidden, keyword = '' }) {
                 aliases={merchantAliases}
                 suggestion={inv.status === 'inbox' ? (suggestionView.get(inv.id) ?? null) : null}
                 hidden={hidden}
-                onRecord={() => navigate(`/add?invoiceId=${inv.id}`)}
+                onRecord={() => onRecord(inv)}
                 quickAccountName={quickPlans.get(inv.id)?.account.name ?? null}
                 onQuickRecord={() => onQuickRecord(inv)}
                 busy={busy}
@@ -298,6 +305,8 @@ export default function InvoicePanel({ hidden, keyword = '' }) {
         aliases={merchantAliases}
         hidden={hidden}
         onClose={() => setPreview(null)}
+        recordLabel={quickPlans.has(preview?.id) ? '修改後歸帳' : '歸帳'}
+        onRecord={() => onRecord(preview)}
         onOpenTx={() => {
           const id = preview?.transactionId
           setPreview(null)

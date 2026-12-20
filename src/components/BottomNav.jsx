@@ -23,7 +23,8 @@ export default function BottomNav() {
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-line pb-[env(safe-area-inset-bottom,22px)]">
-      <div className="flex items-end justify-around h-14">
+      {/* 每格等寬等高、整格可點；圖示與文字置中，手勢列不佔高度的手機上文字才不會貼著螢幕底 */}
+      <div className="flex h-14">
         {tabs.map((tab, i) =>
           tab ? (
             <NavLink
@@ -31,7 +32,7 @@ export default function BottomNav() {
               to={tab.to}
               end={tab.to === '/'}
               className={({ isActive }) =>
-                `flex flex-col items-center gap-0.5 pt-2 text-[11px] font-medium ${
+                `flex-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
                   isActive ? 'text-brand' : 'text-text-tertiary'
                 }`
               }
@@ -46,14 +47,15 @@ export default function BottomNav() {
               <span>{tab.label}</span>
             </NavLink>
           ) : (
-            <button
-              key="fab"
-              onClick={() => navigate('/add')}
-              aria-label="記帳"
-              className="flex items-center justify-center w-14 h-14 -translate-y-4 rounded-full bg-brand shadow-fab"
-            >
-              <FontAwesomeIcon icon={faPlus} className="text-white text-xl" />
-            </button>
+            <div key="fab" className="flex-1 flex justify-center">
+              <button
+                onClick={() => navigate('/add')}
+                aria-label="記帳"
+                className="flex items-center justify-center w-14 h-14 -translate-y-4 rounded-full bg-brand shadow-fab"
+              >
+                <FontAwesomeIcon icon={faPlus} className="text-white text-xl" />
+              </button>
+            </div>
           ),
         )}
       </div>

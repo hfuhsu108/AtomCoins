@@ -1,8 +1,9 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlus } from '@fortawesome/free-solid-svg-icons'
 import { WEEKDAYS, todayStr, daysInMonth, formatMd, weekday } from '../../lib/date'
 import { formatWan, formatAmount, MASK_SHORT } from '../../lib/format'
+import useKeptState from '../../hooks/useKeptState'
 import EmptyState from '../EmptyState'
 import TransactionRow from './TransactionRow'
 
@@ -30,11 +31,9 @@ export default function CalendarView({ ym, days, lookups, hidden, onRowClick, ro
     return out
   }, [ym, prefix])
 
-  // 預設選今日（僅當本月含今日）；換月時重置
-  const [selected, setSelected] = useState(null)
-  useEffect(() => {
-    setSelected(today.startsWith(prefix) ? today : null)
-  }, [prefix, today])
+  // 選過的日子只在它所屬的月份有效；沒選過就預設今日（僅當本月含今日）
+  const [picked, setSelected] = useKeptState('calendarDate', null)
+  const selected = picked?.startsWith(prefix) ? picked : today.startsWith(prefix) ? today : null
 
   const selDay = selected ? dayMap[selected] : null
 

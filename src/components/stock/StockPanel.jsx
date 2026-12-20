@@ -8,6 +8,7 @@ import { dividendNetAmount } from '../../lib/engine'
 import { upsertStockPrice } from '../../db/repo'
 import { useAsyncAction, settle } from '../../hooks/useAsyncAction'
 import useSyncPrices from '../../hooks/useSyncPrices'
+import useKeptState from '../../hooks/useKeptState'
 import { filterStockTxns, filterBySymbol } from '../../lib/search'
 import { formatNumber, formatBalance, formatSigned, MASK, MASK_SHORT } from '../../lib/format'
 import { todayStr, formatMd, formatDateTime } from '../../lib/date'
@@ -42,7 +43,7 @@ export default function StockPanel({
   const accounts = useCollection('accounts')
   const brokers = useCollection('brokers')
 
-  const [subTab, setSubTab] = useState('holdings')
+  const [subTab, setSubTab] = useKeptState('stock.subTab', 'holdings')
   const [editingPrice, setEditingPrice] = useState(null)
   const [preview, setPreview] = useState(null) // 單擊預覽：{ kind, item }
   const { requestDelete, confirmElement, busy: deleteBusy } = useDeleteTransaction()

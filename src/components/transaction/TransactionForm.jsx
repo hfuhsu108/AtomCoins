@@ -46,7 +46,7 @@ import { suggestAccountFromHistory, suggestFromHistory } from '../../lib/autoCat
 import { todayStr, formatMd, advanceDate, addDays, dayOfMonth, parseDate, WEEKDAYS } from '../../lib/date'
 import { processRecurringRules, fireReminder } from '../../lib/recurring'
 import { formatNumber } from '../../lib/format'
-import { invoiceItemsSummary } from '../../lib/invoiceRecord'
+import { invoiceItemsSummary, invoiceAmountDiff } from '../../lib/invoiceRecord'
 import { getIcon, ACCOUNT_TYPE_ICON } from '../../lib/icons'
 import { toAmount, hasOperator, prettyExpr, applyKey } from '../../lib/calc'
 import NumberPad from './NumberPad'
@@ -285,6 +285,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
   const [picker, setPicker] = useState(null)
   // 歸帳時預設展開進階區，讓帶入的商家（別名解析後）與「設別名」快捷可見
   const [advOpen, setAdvOpen] = useState(!!initialInvoice)
+  const [editingFee, setEditingFee] = useState(false)
   const [tplNameOpen, setTplNameOpen] = useState(false)
   const [aliasSheetOpen, setAliasSheetOpen] = useState(false)
 
@@ -370,8 +371,15 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
   // 否則切到收入後框還在、buildList 卻不會產生那筆應付（顯示與行為不一致）。
   const canAdvancedBy = type === 'expense' && !initialTx && !state.installment && !state.recurring
 
+  // 數字鍵正在改手續費（點了手續費那一列）；否則改的是本金
+  const feeActive = isTransfer && editingFee
+  // 鍵盤打得出負號，手續費不允許為負
+  const feeAmount = Math.max(0, toAmount(state.feeExpr) ?? 0)
+
   // 目前鍵盤編輯的運算式
-  const activeExpr = isExpenseLike ? state.splits[state.activeSplit]?.expr ?? '' : state.amountExpr
+  const activeExpr = isExpenseLike
+    ? state.splits[state.activeSplit]?.expr ?? ''
+    : feeActive ? state.feeExpr : state.amountExpr
 
   // 金額總計
   const total = isExpenseLike
@@ -412,7 +420,8 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         return { ...s, splits }
       })
     } else {
-      set({ amountExpr: applyKey(activeExpr, key) })
+      const field = feeActive ? 'feeExpr' : 'amountExpr'
+      setState((s) => ({ ...s, [field]: applyKey(s[field], key) }))
     }
   }
 
@@ -626,7 +635,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
           fromAccountId,
           toAccountId: state.toAccountId,
           amount: total,
-          fee: toAmount(state.feeExpr) ?? 0,
+          fee: feeAmount,
           feeCategoryId: FEE_CATEGORY_ID,
           tradeDate,
           postingDate,
@@ -680,6 +689,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
       fromAccountId: s.fromAccountId,
     }))
     setAdvOpen(false)
+    setEditingFee(false)
     setSavedFlash(`已記下 ${savedLabel}`)
   }
 
@@ -740,6 +750,15 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
       if (initialInvoice && !initialTx) {
         const list = buildList()
         if (list.length === 0) return
+        const diff = invoiceAmountDiff(initialInvoice, total)
+        if (
+          diff !== 0 &&
+          !(await confirm({
+            title: '金額與發票不符',
+            message: `發票是 NT$ ${formatNumber(initialInvoice.totalAmount)}，這筆記了 NT$ ${formatNumber(total)}，${diff > 0 ? '多' : '少'} NT$ ${formatNumber(Math.abs(diff))}。仍要歸帳？`,
+            confirmLabel: '仍要歸帳',
+          }))
+        ) return
         await settle(recordInvoice(initialInvoice.id, list))
         onSaved?.()
         return
@@ -842,7 +861,10 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
   // ── 範本（docs/09 批次 2）───────────────────────────────────
   // 顯示範本 chips：純新增（非編輯／歸帳／股票）且有範本
   const showTemplateChips = !initialTx && !initialInvoice && !payloadOnly && !fireRule && !isStock && templates.length > 0
-  const applyTemplate = (t) => setState(stateFromTemplate(t))
+  const applyTemplate = (t) => {
+    setEditingFee(false)
+    setState(stateFromTemplate(t))
+  }
 
   // 存為範本可用性：股票／分期／週期／代墊（雙向）不可存；且需有實質內容
   // 代墊類的 payload 只描述得了主筆，存了會靜默丟失關聯的應收／應付
@@ -875,7 +897,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         type,
         fromAccountId: state.fromAccountId ?? null,
         toAccountId: state.toAccountId ?? null,
-        fee: toAmount(state.feeExpr) ?? 0,
+        fee: feeAmount,
         note,
       }
     }
@@ -975,7 +997,10 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
             return (
               <button
                 key={t.id}
-                onClick={() => set({ type: t.id })}
+                onClick={() => {
+                  setEditingFee(false)
+                  set({ type: t.id })
+                }}
                 className={`flex-none px-[18px] py-2 rounded-pill text-sm font-semibold whitespace-nowrap border ${
                   active
                     ? t.id === 'stock'
@@ -1008,6 +1033,28 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         </div>
       )}
 
+      {/* 金額固定在捲動區外：往下填備註、拆帳時按數字鍵，仍看得到改成多少。股票有自己的欄位，不顯示 */}
+      {!isStock && (
+        <div className="flex-none flex items-center justify-between gap-3 px-[18px] py-2.5 bg-surface border-b border-line">
+          <div className="flex-none">
+            <div className="text-[13px] text-text-secondary">{feeActive ? '手續費' : `${typeMeta.label} 金額`}</div>
+            {feeActive && (
+              <button onClick={() => setEditingFee(false)} className="py-1 text-[13px] font-semibold text-brand tabular-nums">
+                改回金額 {amountStr}
+              </button>
+            )}
+          </div>
+          <div className="min-w-0 text-right tabular-nums">
+            <div className={`text-3xl font-bold leading-tight ${typeMeta.color}`}>
+              {feeActive ? `NT$ ${formatNumber(feeAmount)}` : amountStr}
+            </div>
+            {hasOperator(activeExpr) && (
+              <div className="text-[15px] text-text-tertiary break-words">{prettyExpr(activeExpr)}</div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* scroll body（min-h-0：flex item 預設 min-height:auto 會被長內容撐開，導致底部與 NumberPad 被擠出視窗）*/}
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
         {/* stock type: dedicated body, no amount header or NumberPad */}
@@ -1015,20 +1062,10 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
           <StockFields state={stockState} setState={setStockState} />
         ) : (
         <>
-        {/* amount */}
-        <div className="px-[18px] pt-5 pb-4 bg-surface border-b border-line">
-          <div className="text-[13px] text-text-secondary">{typeMeta.label} 金額</div>
-          <div className={`text-4xl font-bold leading-tight tabular-nums mt-0.5 ${typeMeta.color}`}>
-            {amountStr}
-          </div>
-          {hasOperator(activeExpr) && (
-            <div className="text-[15px] text-text-tertiary tabular-nums mt-1">
-              {prettyExpr(activeExpr)}
-            </div>
-          )}
-          {/* account + date row（轉帳除外，轉帳自有轉出/入）*/}
-          {!isTransfer && (<>
-            <div className="flex gap-2 mt-3.5">
+        {/* account + date row（轉帳除外，轉帳自有轉出/入）*/}
+        {!isTransfer && (
+          <div className="px-[18px] py-3 bg-surface border-b border-line">
+            <div className="flex gap-2">
               <button className={chipBase} onClick={() => setPicker({ kind: 'account', target: 'main' })}>
                 <FontAwesomeIcon
                   icon={getIcon(accountObj?.icon ?? ACCOUNT_TYPE_ICON[accountObj?.type] ?? 'wallet')}
@@ -1059,8 +1096,8 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
                 依「{accountSugg.merchant}」過去 {accountSugg.count} 筆紀錄自動選填帳戶
               </p>
             )}
-          </>)}
-        </div>
+          </div>
+        )}
 
         {/* type-specific body */}
         {isExpenseLike && (
@@ -1265,7 +1302,10 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
             </div>
             <RowButton label="轉入" value={toObj?.name ?? '選擇帳戶'} onClick={() => setPicker({ kind: 'account', target: 'to' })} />
             <FeeRow
-              feeExpr={state.feeExpr}
+              // 編輯中顯示算式，離開後顯示算好的結果（與實際存檔的數字一致）
+              value={feeActive ? state.feeExpr : feeAmount > 0 ? String(feeAmount) : ''}
+              active={feeActive}
+              onActivate={() => setEditingFee(true)}
               onChange={(v) => set({ feeExpr: v })}
             />
             {fromAccountId && state.toAccountId && fromAccountId === state.toAccountId && (
@@ -1711,21 +1751,28 @@ function RowButton({ label, value, onClick }) {
   )
 }
 
-function FeeRow({ feeExpr, onChange }) {
+// 點這一列後，畫面下方的數字鍵改輸入手續費。inputMode="none"：手機不要再疊一層系統鍵盤，
+// 但保留 input 讓電腦可以直接用實體鍵盤打。
+function FeeRow({ value, active, onActivate, onChange }) {
   return (
-    <div className="flex items-center justify-between px-4 py-3 bg-surface border border-line rounded-modal">
+    <label
+      className={`flex items-center justify-between px-4 py-3 bg-surface border rounded-modal ${
+        active ? 'border-brand' : 'border-line'
+      }`}
+    >
       <span className="text-sm text-text-secondary">手續費</span>
       <div className="flex items-center gap-1 text-[15px] font-semibold tabular-nums">
         <span className="text-text-tertiary text-sm">NT$</span>
         <input
-          inputMode="numeric"
-          value={feeExpr}
-          onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, ''))}
+          inputMode="none"
+          value={value}
+          onFocus={onActivate}
+          onChange={(e) => onChange(e.target.value.replace(/[^0-9.+\-*/%]/g, ''))}
           placeholder="0"
           className="w-20 text-right outline-none bg-transparent"
         />
       </div>
-    </div>
+    </label>
   )
 }
 

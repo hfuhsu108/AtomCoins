@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faChevronLeft, faChevronRight, faMagnifyingGlass, faList, faCalendarDays, faReceipt, faXmark, faPen, faTrash } from '@fortawesome/free-solid-svg-icons'
 import { useCollection } from '../db/DataProvider'
 import useDeleteTransaction from '../hooks/useDeleteTransaction'
+import useKeptState, { dropKeptState } from '../hooks/useKeptState'
 import useUnseenInvoices from '../hooks/useUnseenInvoices'
 import { monthlySummary, adjustDeltas } from '../lib/engine'
 import { formatAmount, formatSigned } from '../lib/format'
@@ -41,17 +42,17 @@ export default function TransactionsPage() {
   const now = parseDate(todayStr())
   const initialTab = searchParams.get('tab') || 'ledger'
   const [tab, setTab] = useState(initialTab)
-  const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 })
+  const [ym, setYm] = useKeptState('ym', { year: now.getFullYear(), month: now.getMonth() + 1 })
   const { hidden, opt } = useHiddenAmount()
   // 首頁點帳戶會帶 ?accountId= 進來。同一個參數兩種語義，靠 tab 分流：
   // 現金／銀行（ledger）＝開搜尋面板並預填帳戶；證券（stock）＝篩該證券帳戶的持股與交易。
   const [initialAccountId] = useState(searchParams.get('accountId'))
-  const [searching, setSearching] = useState(!!initialAccountId && initialTab === 'ledger')
+  const [searching, setSearching] = useKeptState('searching', !!initialAccountId && initialTab === 'ledger')
   const [stockAccountId, setStockAccountId] = useState(
     initialTab === 'stock' ? searchParams.get('accountId') : null,
   )
   // 股票／發票分頁的關鍵字（帳本另有多條件的 SearchPanel）
-  const [keyword, setKeyword] = useState('')
+  const [keyword, setKeyword] = useKeptState('keyword', '')
 
   // 切分頁寫回 URL：歸帳離開再返回（navigate -1）能停在原分頁；預設 ledger 不帶參數
   const changeTab = (id) => {
@@ -64,6 +65,7 @@ export default function TransactionsPage() {
   }
   // 關閉搜尋時一併清掉 URL 參數，否則本頁重掛時又會被帶回篩選狀態（但要保留 tab）
   const closeSearch = () => {
+    dropKeptState('search.')
     setSearching(false)
     setKeyword('')
     if (searchParams.get('accountId')) {
@@ -74,7 +76,7 @@ export default function TransactionsPage() {
     setStockAccountId(null)
     if (searchParams.get('accountId')) setSearchParams({ tab: 'stock' }, { replace: true })
   }
-  const [ledgerView, setLedgerView] = useState('list') // list | calendar
+  const [ledgerView, setLedgerView] = useKeptState('ledgerView', 'list') // list | calendar
   const [previewTx, setPreviewTx] = useState(null) // 單擊預覽中的交易
   const [adjustTx, setAdjustTx] = useState(null) // 編輯中的餘額調整
 
@@ -326,7 +328,8 @@ function TabSearchBar({ value, onChange, placeholder, onClose }) {
       <div className="flex-1 flex items-center gap-2 h-[42px] px-3 bg-surface border border-line rounded-modal">
         <FontAwesomeIcon icon={faMagnifyingGlass} className="text-text-tertiary text-sm" />
         <input
-          autoFocus
+          // 返回時關鍵字還在，代表是回來看結果的，不要又彈出鍵盤
+          autoFocus={!value}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}

@@ -4,6 +4,7 @@ import { PwaProvider } from './components/PwaProvider'
 import { HiddenAmountProvider } from './components/HiddenAmountProvider'
 import PwaUpdateBanner from './components/PwaUpdateBanner'
 import OfflineBanner from './components/OfflineBanner'
+import ScrollToTop from './components/ScrollToTop'
 import AppLayout from './layouts/AppLayout'
 import HomePage from './pages/HomePage'
 import AddTransactionPage from './pages/AddTransactionPage'
@@ -15,6 +16,7 @@ import CardDetailPage from './pages/CardDetailPage'
 export default function App() {
   return (
     <HashRouter>
+      <ScrollToTop />
       <PwaProvider>
       <DataProvider>
       {/* 遮金額須涵蓋 add 與 card/:id——它們在 AppLayout 之外，掛在 AppLayout 會讓卡片頁取不到 */}

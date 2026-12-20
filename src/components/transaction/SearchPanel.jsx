@@ -10,6 +10,7 @@ import CategoryPicker from './CategoryPicker'
 import AccountPicker from './AccountPicker'
 import TagPicker from './TagPicker'
 import DateInput from '../DateInput'
+import useKeptState from '../../hooks/useKeptState'
 import { useCollection } from '../../db/DataProvider'
 
 const TYPE_OPTIONS = [
@@ -64,17 +65,22 @@ function groupByDate(list) {
 export default function SearchPanel({ txns, categories, accounts, lookups, hidden, initialAccountId = null, onClose, onRowClick, rowActions }) {
   const tags = useCollection('tags')
 
-  const [keyword, setKeyword] = useState('')
-  const [types, setTypes] = useState([])
-  const [categoryId, setCategoryId] = useState(null)
-  const [accountId, setAccountId] = useState(initialAccountId)
-  const [tagIds, setTagIds] = useState([])
+  // 條件在編輯完返回時保留；按「取消」由 TransactionsPage 以 'search.' 前綴清掉
+  const [keyword, setKeyword] = useKeptState('search.keyword', '')
+  const [types, setTypes] = useKeptState('search.types', [])
+  const [categoryId, setCategoryId] = useKeptState('search.categoryId', null)
+  const [accountId, setAccountId] = useKeptState('search.accountId', initialAccountId)
+  const [tagIds, setTagIds] = useKeptState('search.tagIds', [])
+  const [rangeKey, setRangeKey] = useKeptState('search.rangeKey', 'all')
+  const [dateFrom, setDateFrom] = useKeptState('search.dateFrom', '')
+  const [dateTo, setDateTo] = useKeptState('search.dateTo', '')
+  const [amountMin, setAmountMin] = useKeptState('search.amountMin', '')
+  const [amountMax, setAmountMax] = useKeptState('search.amountMax', '')
+  // 掛載當下已有任何條件＝返回看結果（或首頁帶帳戶進來），不要彈出鍵盤蓋住清單
+  const [focusOnOpen] = useState(
+    () => !(keyword || types.length || categoryId || accountId || tagIds.length || dateFrom || dateTo || amountMin || amountMax),
+  )
   const [tagOpen, setTagOpen] = useState(false)
-  const [rangeKey, setRangeKey] = useState('all')
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
-  const [amountMin, setAmountMin] = useState('')
-  const [amountMax, setAmountMax] = useState('')
   const [catOpen, setCatOpen] = useState(false)
   const [accOpen, setAccOpen] = useState(false)
 
@@ -125,7 +131,7 @@ export default function SearchPanel({ txns, categories, accounts, lookups, hidde
         <div className="flex-1 flex items-center gap-2 h-[42px] px-3 bg-surface border border-line rounded-modal">
           <FontAwesomeIcon icon={faMagnifyingGlass} className="text-text-tertiary text-sm" />
           <input
-            autoFocus
+            autoFocus={focusOnOpen}
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="搜尋備註、分類、對象、金額"

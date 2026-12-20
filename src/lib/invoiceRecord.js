@@ -18,6 +18,13 @@ export function invoiceItemsSummary(invoice) {
     .join('、')
 }
 
+// 歸帳金額比發票多（正）或少（負）多少；0＝不必提醒。
+// 外幣發票的台幣只是概算，表單本來就請使用者改成帳單金額，不同是正常的，不問。
+export function invoiceAmountDiff(invoice, total) {
+  if (invoice.originalCurrency || !(invoice.totalAmount > 0)) return 0
+  return total - invoice.totalAmount
+}
+
 // 「直接歸帳」：分類與帳戶兩個建議都篤定時，不開表單直接記一筆。回傳 { tx, account } 或 null。
 // 任一條不成立就回 null，列上只留原本的「歸帳」——寧可多點一次，也不記錯帳。
 //   幣別：外幣發票的台幣只是概算，必須開表單讓使用者對過帳單金額

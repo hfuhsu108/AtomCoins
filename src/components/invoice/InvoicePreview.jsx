@@ -11,7 +11,8 @@ const STATUS_LABEL = {
 
 // 單擊發票列的預覽：一次看完品項明細與發票號碼（列上已不做展開，明細只在這裡看）。
 // 別名與原始商家名並列——對帳時要比對的是財政部給的原始名。
-export default function InvoicePreview({ invoice, aliases, hidden, onClose, onOpenTx }) {
+// 未歸帳時 footer 開歸帳表單（recordLabel 由 InvoicePanel 決定：列上已有「直接歸帳」時叫「修改後歸帳」）。
+export default function InvoicePreview({ invoice, aliases, hidden, onClose, onOpenTx, onRecord, recordLabel }) {
   if (!invoice) return null
   const opt = { hidden }
   const display = resolveMerchant(invoice.merchant, aliases)
@@ -31,6 +32,13 @@ export default function InvoicePreview({ invoice, aliases, hidden, onClose, onOp
             className="w-full h-[42px] rounded-btn bg-brand text-white text-[14px] font-semibold"
           >
             查看記帳
+          </button>
+        ) : invoice.status === 'inbox' ? (
+          <button
+            onClick={onRecord}
+            className="w-full h-[42px] rounded-btn bg-brand text-white text-[14px] font-semibold"
+          >
+            {recordLabel}
           </button>
         ) : null
       }
