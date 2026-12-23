@@ -1,4 +1,4 @@
-import { formatAmount, formatNumber, formatSigned } from '../../lib/format'
+import { formatAmount, formatBalance, formatNumber, formatSigned } from '../../lib/format'
 import { formatMd, weekday } from '../../lib/date'
 import { settlementStatus, outstanding, isPending } from '../../lib/engine'
 import { STATUS } from './TransactionRow'
@@ -107,7 +107,7 @@ export default function TransactionPreview({ tx, lookups, hidden, onClose, onOpe
         <>
           <PreviewRow
             label="調整後餘額"
-            value={formatAmount(tx.targetBalance ?? 0, opt)}
+            value={formatBalance(tx.targetBalance ?? 0, opt)}
             cls="font-semibold"
           />
           <PreviewRow label="說明" value={`此帳戶自 ${formatMd(tx.tradeDate)} 起以此金額為準`} />

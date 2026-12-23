@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useState, useEffect, useLayoutEffect } from 'react'
+import { useNavigationType, useSearchParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlus, faChevronRight, faChevronLeft, faTrashCan, faRepeat, faPercent, faFileArrowDown, faBookmark, faStore, faWallet, faCloud, faTag, faTags, faBell, faUserGroup, faMagnifyingGlass, faXmark, faCircleHalfStroke, faReceipt } from '@fortawesome/free-solid-svg-icons'
 import { faGoogle } from '@fortawesome/free-brands-svg-icons'
@@ -13,9 +13,10 @@ import { getSubscriptionState, subscribeToPush, unsubscribeFromPush, getPushEnv 
 import { useAuth } from '../hooks/useAuth'
 import { accountBalances } from '../lib/engine'
 import { deleteBroker, deleteMerchantAlias, setSortOrders, updateSettings } from '../db/repo'
+import useCloseView from '../hooks/useCloseView'
 import { useAsyncAction, settle } from '../hooks/useAsyncAction'
 import { useConfirm } from '../components/ConfirmSheet'
-import { formatBalance, formatAmount } from '../lib/format'
+import { formatBalance, formatAmount, formatCardUsed } from '../lib/format'
 import { todayStr } from '../lib/date'
 import { accountIcon } from '../lib/icons'
 import { useHiddenAmount, EyeButton } from '../components/HiddenAmountProvider'
@@ -106,9 +107,16 @@ export default function SettingsPage() {
   const merchantAliases = useCollection('merchantAliases')
 
   // 二層導覽：'menu' 或某子區塊 key
-  // 推播通知可用 ?section= 直接打開對應區塊（如金鑰到期提醒 → 發票存摺）
-  const [params] = useSearchParams()
-  const [section, setSection] = useState(() => (TITLES[params.get('section')] ? params.get('section') : 'menu'))
+  // 以網址 ?section= 為準：每進一個子區塊多一筆瀏覽紀錄，系統返回才會回到設定選單而不是離開設定。
+  // 推播通知也用它直接打開對應區塊（如金鑰到期提醒 → 發票存摺），那時沒有上一頁，返回鈕落回選單
+  const [params, setParams] = useSearchParams()
+  const section = TITLES[params.get('section')] ? params.get('section') : 'menu'
+  const backToMenu = useCloseView('/settings')
+  const navType = useNavigationType()
+  // 選單捲到下面才點進去時，子區塊要從頂端開始看；返回時不動，由瀏覽器還原選單位置
+  useLayoutEffect(() => {
+    if (section !== 'menu' && navType !== 'POP') window.scrollTo(0, 0)
+  }, [section, navType])
   // editing: undefined=關閉、null=新增、帳戶物件=編輯
   const [editing, setEditing] = useState(undefined)
   const [editingBroker, setEditingBroker] = useState(undefined)
@@ -176,7 +184,7 @@ export default function SettingsPage() {
     }
   }
 
-  const balances = accountBalances(accounts, txns, todayStr())
+  const balances = accountBalances(accounts, txns, todayStr(), stockTxns)
   const sorted = accounts.toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
 
   function exportJson() {
@@ -209,7 +217,7 @@ export default function SettingsPage() {
       ) : (
         <div className="flex items-center gap-2 mb-4">
           <button
-            onClick={() => setSection('menu')}
+            onClick={backToMenu}
             aria-label="返回設定"
             className="w-9 h-9 flex-none rounded-chip bg-surface border border-line text-text-secondary flex items-center justify-center"
           >
@@ -235,7 +243,7 @@ export default function SettingsPage() {
               {g.items.map((m, i) => (
                 <button
                   key={m.key}
-                  onClick={() => setSection(m.key)}
+                  onClick={() => setParams({ section: m.key })}
                   className={`flex items-center gap-3 w-full py-3.5 text-left ${i > 0 ? 'border-t border-line-light' : ''}`}
                 >
                   <span className="w-10 h-10 flex-none rounded-btn bg-surface-alt text-text-secondary flex items-center justify-center">
@@ -296,12 +304,12 @@ export default function SettingsPage() {
                         </div>
                         {isCard && a.creditLimit > 0 && (
                           <span className="text-xs text-text-tertiary tabular-nums">
-                            額度 {formatAmount(a.creditLimit, opt)} · 可用 {formatAmount(a.creditLimit + bal, opt)}
+                            額度 {formatAmount(a.creditLimit, opt)} · 可用 {formatBalance(a.creditLimit + bal, opt)}
                           </span>
                         )}
                       </div>
                       <span className="text-[13px] text-text-secondary tabular-nums">
-                        {isCard ? `已用 ${formatAmount(-bal, opt)}` : formatBalance(bal, opt)}
+                        {isCard ? formatCardUsed(-bal, opt) :formatBalance(bal, opt)}
                       </span>
                       <FontAwesomeIcon icon={faChevronRight} className="text-text-tertiary text-[11px]" />
                     </button>

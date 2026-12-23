@@ -7,7 +7,7 @@ import {
   faScaleBalanced,
 } from '@fortawesome/free-solid-svg-icons'
 import { getIcon } from '../../lib/icons'
-import { formatNumber, formatAmount, MASK } from '../../lib/format'
+import { formatNumber, formatAmount, formatBalance, MASK } from '../../lib/format'
 import { formatMd } from '../../lib/date'
 import { settlementStatus, outstanding, isPending } from '../../lib/engine'
 import { useHiddenAmount } from '../HiddenAmountProvider'
@@ -90,7 +90,7 @@ function describe(tx, lookups, hidden) {
       title: '餘額調整',
       acct: acct?.name,
       tags: [],
-      note: `調整為 ${formatAmount(tx.targetBalance ?? 0, { hidden })}${tx.note ? ' · ' + tx.note : ''}`,
+      note: `調整為 ${formatBalance(tx.targetBalance ?? 0, { hidden })}${tx.note ? ' · ' + tx.note : ''}`,
       amount: Math.abs(d),
       amountColor: 'text-text-primary',
       sign: d === 0 ? '' : d > 0 ? '+' : '−',

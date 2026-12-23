@@ -4,7 +4,7 @@
 //  - 帳戶餘額：openingBalance + Σ postings(postingDate ≤ D)
 //  - 收支統計：只取 expense/income 的拆帳列；轉帳/借還/股票本金不計入
 //  - 收支配色：支出 expense（琥珀）、收入 income（藍），由元件用語意 token 上色
-import { todayStr, addMonth, dayOfMonth, addDays, parseDate } from './date'
+import { todayStr, addMonth, dayOfMonth, addDays, parseDate } from './date.js'
 
 // 把單筆交易攤成 postings：{ accountId, amount, date }
 // amount 已帶正負；date 為實際入帳/還款日。

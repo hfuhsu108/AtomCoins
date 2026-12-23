@@ -140,7 +140,7 @@ export default function CardDetailPage() {
         <div className="bg-surface border border-line rounded-card shadow-card p-[18px] mb-3">
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[13px] text-text-secondary">已用額度</div>
+              <div className="text-[13px] text-text-secondary">{used < 0 && !hidden ? '溢繳金額' : '已用額度'}</div>
               <div className="text-[30px] font-bold leading-tight tabular-nums mt-0.5">{formatAmount(used, opt)}</div>
             </div>
             {/* 不綁帳單的繳款：預繳、補繳、溢繳隨時可記，只影響已用／可用額度，不把任何一期標為已繳 */}
@@ -161,7 +161,7 @@ export default function CardDetailPage() {
                 />
               </div>
               <div className="flex justify-between text-[13px] text-text-secondary tabular-nums">
-                <span>可用 {formatAmount(limit + balance, opt)}</span>
+                <span>可用 {formatBalance(limit + balance, opt)}</span>
                 <span>額度 {formatAmount(limit, opt)}</span>
               </div>
             </>
@@ -202,7 +202,7 @@ export default function CardDetailPage() {
                   <StatusBadge period={period} paid={isPaid} />
                 </div>
                 <div className="text-[26px] font-bold leading-tight tabular-nums mt-0.5">
-                  {formatAmount(period.total, opt)}
+                  {formatBalance(period.total, opt)}
                 </div>
                 <div className="text-xs text-text-tertiary tabular-nums mt-0.5">
                   {period.isOpen
@@ -277,7 +277,7 @@ export default function CardDetailPage() {
           <>
             <div className="px-0.5 mt-4 mb-2 flex items-center justify-between">
               <span className="text-[15px] font-semibold">已延後至下期</span>
-              <span className="text-[13px] text-text-secondary tabular-nums">{formatAmount(deferredTotal, opt)}</span>
+              <span className="text-[13px] text-text-secondary tabular-nums">{formatBalance(deferredTotal, opt)}</span>
             </div>
             <div className="bg-surface border border-line rounded-card shadow-card overflow-hidden divide-y divide-line-light">
               {deferred.map((t) => (
@@ -437,7 +437,7 @@ function DeferSheet({ request, charges, paid, lookups, defaultDate, onClose }) {
                     <div className="text-[11px] text-text-tertiary tabular-nums">{formatMd(t.tradeDate)}</div>
                   </div>
                   <span className="text-[14px] font-semibold tabular-nums flex-none">
-                    {formatAmount(t.type === 'expense' ? t.amount : -t.amount)}
+                    {formatBalance(t.type === 'expense' ? t.amount : -t.amount)}
                   </span>
                 </button>
               )
@@ -458,7 +458,7 @@ function DeferSheet({ request, charges, paid, lookups, defaultDate, onClose }) {
         <p className="text-[11px] text-text-tertiary">
           {picked.length === 0
             ? '請至少勾選一筆。'
-            : `這 ${picked.length} 筆共 ${formatAmount(total)} 將移出本期帳單、改列下一期，卡片已用額度同步不計。`}
+            : `這 ${picked.length} 筆共 ${formatBalance(total)} 將移出本期帳單、改列下一期，卡片已用額度同步不計。`}
         </p>
         {error && <div className="text-[13px] text-error px-1">{error}</div>}
         <button

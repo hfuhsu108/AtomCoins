@@ -21,7 +21,7 @@ import {
 } from '../lib/engine'
 import { dueReminders } from '../lib/recurring'
 import { dueCardPayments, settlementShortfalls } from '../lib/notifications'
-import { formatBalance, formatSigned, formatAmount } from '../lib/format'
+import { formatBalance, formatSigned, formatAmount, formatCardUsed } from '../lib/format'
 import { todayStr, parseDate, monthLabel, formatMd } from '../lib/date'
 import { getIcon, ACCOUNT_TYPE_ICON } from '../lib/icons'
 import useNetWorth from '../hooks/useNetWorth'
@@ -226,7 +226,7 @@ export default function HomePage() {
                   <span className="flex-1" />
                   <span className="text-[13px] text-text-secondary tabular-nums font-medium">
                     {g.type === 'credit_card'
-                      ? `已用 ${formatAmount(-groupTotal, opt)}`
+                      ? formatCardUsed(-groupTotal, opt)
                       : g.type === 'securities'
                         ? `市值 ${formatBalance(groupTotal, opt)}`
                         : formatBalance(groupTotal, opt)}
@@ -432,7 +432,7 @@ function AccountRow({ account, balance, pending = 0, opt, onClick, settlementBan
         <div className="flex items-baseline justify-between">
           <span className="text-[15px] font-medium truncate">{account.name}</span>
           <span className="text-[15px] font-semibold tabular-nums">
-            {isCard ? `已用 ${formatAmount(used, opt)}` : formatBalance(balance, opt)}
+            {isCard ? formatCardUsed(used, opt) :formatBalance(balance, opt)}
           </span>
         </div>
         {isSecurities && settlementBankName && (
@@ -455,7 +455,7 @@ function AccountRow({ account, balance, pending = 0, opt, onClick, settlementBan
               />
             </div>
             <div className="flex justify-between text-xs text-text-tertiary tabular-nums">
-              <span>可用 {formatAmount(limit + balance, opt)}</span>
+              <span>可用 {formatBalance(limit + balance, opt)}</span>
               <span>額度 {formatAmount(limit, opt)}</span>
             </div>
           </>

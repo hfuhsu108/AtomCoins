@@ -38,3 +38,8 @@ export function formatBalance(n, { hidden = false } = {}) {
   if (hidden) return MASK
   return (n < 0 ? '−' : '') + 'NT$ ' + formatNumber(Math.abs(n))
 }
+
+// 信用卡已用金額。繳超過欠款時 used 為負，只取絕對值會把溢繳顯示成欠款
+export function formatCardUsed(used, opt = {}) {
+  return `${used < 0 && !opt.hidden ? '溢繳' : '已用'} ${formatAmount(used, opt)}`
+}

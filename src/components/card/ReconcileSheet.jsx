@@ -8,7 +8,7 @@ import { compressImage } from '../../lib/imageCompress'
 import { setPostingDates, createTransaction } from '../../db/repo'
 import { UNCATEGORIZED_EXPENSE_ID, UNCATEGORIZED_INCOME_ID } from '../../db/seed'
 import { useAsyncAction, settle } from '../../hooks/useAsyncAction'
-import { formatAmount } from '../../lib/format'
+import { formatBalance } from '../../lib/format'
 import { formatMd, addDays } from '../../lib/date'
 import Sheet from '../Sheet'
 
@@ -169,7 +169,7 @@ export default function ReconcileSheet({ open, onClose, card, txns, period, paid
       </div>
     </>
   )
-  const amountText = (n) => <span className="text-[14px] font-semibold tabular-nums flex-none">{formatAmount(n)}</span>
+  const amountText = (n) => <span className="text-[14px] font-semibold tabular-nums flex-none">{formatBalance(n)}</span>
   const check = (on) => (
     <span
       className={`w-[18px] h-[18px] flex-none rounded-[5px] border flex items-center justify-center ${
@@ -232,7 +232,7 @@ export default function ReconcileSheet({ open, onClose, card, txns, period, paid
         ) : (
           <>
             <div className="text-[12px] text-text-tertiary px-1 tabular-nums">
-              截圖辨識 {bankLines.length} 筆，合計 {formatAmount(bankTotal)}；對上 {pairs.length} 筆。
+              截圖辨識 {bankLines.length} 筆，合計 {formatBalance(bankTotal)}；對上 {pairs.length} 筆。
             </div>
 
             {pairingTxId && (
@@ -334,7 +334,7 @@ export default function ReconcileSheet({ open, onClose, card, txns, period, paid
             </div>
 
             <p className={`text-[12px] px-1 tabular-nums ${afterTotal === bankTotal ? 'text-success' : 'text-warning-text'}`}>
-              套用後這期 App 金額 {formatAmount(afterTotal)}，截圖明細合計 {formatAmount(bankTotal)}
+              套用後這期 App 金額 {formatBalance(afterTotal)}，截圖明細合計 {formatBalance(bankTotal)}
               {afterTotal === bankTotal ? '，對上了。' : '。差額可能是截圖沒截完整或辨識錯，可展開「對上」檢查。'}
             </p>
             {apply.error && <div className="text-[13px] text-error px-1">{apply.error}</div>}

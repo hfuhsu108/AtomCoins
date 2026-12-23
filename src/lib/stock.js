@@ -4,8 +4,9 @@
 //  - 交割＝延後入帳：交割金額於 settlementDate 影響「交割銀行」，複用 engine 的 postingDate 引擎
 //  - 本金不進收支：股票買賣不是 expense/income，損益走獨立投資報表
 //  - 移動加權平均成本，賣出只減股數、不動 avgCost；已實現損益執行期重算（不落地）
-import { parseDate, todayStr } from './date'
-import { dividendNetAmount } from './engine'
+// 副檔名要寫：測試由 node 直接載入本檔，node 不會自動補 .js
+import { addDays, parseDate, todayStr } from './date.js'
+import { dividendNetAmount } from './engine.js'
 
 // 證券交易稅率與手續費費率（現股）
 export const FEE_RATE = 0.001425 // 手續費率（未折）
@@ -66,6 +67,32 @@ function priceMap(prices) {
 // 同日處理順序：買進 → 配息 → 賣出。配息夾在中間，是因為配股會拉低均價，
 // 同日賣出必須用「已含配股」的成本計算已實現損益。
 const SIDE_ORDER = { buy: 0, dividend: 1, sell: 2 }
+
+// 某日還能賣幾股。取該日起每一天收盤後持股的最小值：補登較早的賣出時，
+// 之後已經賣掉的股數也要扣，否則後面那筆會變成賣超。excludeId 為編輯中的那一筆。
+export function availableShares(stockTxns, { securitiesAccountId, symbol, tradeDate, excludeId = null }) {
+  const byDate = new Map()
+  let held = 0
+  for (const s of stockTxns ?? []) {
+    if (s.id === excludeId || s.securitiesAccountId !== securitiesAccountId || s.symbol !== symbol) continue
+    const change = s.side === 'sell' ? -s.shares : (s.shares ?? 0)
+    if (s.tradeDate <= tradeDate) held += change
+    else byDate.set(s.tradeDate, (byDate.get(s.tradeDate) ?? 0) + change)
+  }
+  let min = held
+  for (const date of [...byDate.keys()].sort()) {
+    held += byDate.get(date)
+    min = Math.min(min, held)
+  }
+  return Math.max(0, min)
+}
+
+// 配息以除息日「前一天」收盤的持股計算：除息日當天買進的拿不到，當天賣出的仍拿得到
+export function sharesBeforeExDate(stockTxns, { securitiesAccountId, symbol, exDate }) {
+  return computeHoldings(stockTxns, [], { asOf: addDays(exDate, -1) }).holdings.find(
+    (h) => h.securitiesAccountId === securitiesAccountId && h.symbol === symbol,
+  )
+}
 
 // 持股即時計算（docs/01 §3.10，不落地）。重播所有 stockTransactions：
 //  - 鍵 = securitiesAccountId + symbol（多券商同股分開算）

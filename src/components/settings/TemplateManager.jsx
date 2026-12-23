@@ -109,7 +109,7 @@ export default function TemplateManager() {
         })}
       />
 
-      {/* 表單走本地 overlay 而非路由：設定頁的子區塊是 local state，導去 /add 再回來會掉回選單 */}
+      {/* 表單走本地 overlay 而非路由：只存範本內容、不記交易，/add 不提供這種模式 */}
       {form !== undefined && (
         <div className="fixed inset-0 z-50 bg-app-bg lg:bg-[rgba(17,20,24,0.45)] lg:flex lg:items-center lg:justify-center">
           <div className="w-full h-full lg:w-[760px] lg:h-[88vh] lg:max-h-[860px] lg:rounded-modal lg:overflow-hidden lg:shadow-modal bg-app-bg">

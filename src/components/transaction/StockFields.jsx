@@ -8,7 +8,7 @@ import {
   faCheck,
 } from '@fortawesome/free-solid-svg-icons'
 import { useCollection } from '../../db/DataProvider'
-import { calcFee, calcTax, buyCashAmount, sellCashAmount, settlementDate as calcSettlementDate, computeHoldings } from '../../lib/stock'
+import { calcFee, calcTax, buyCashAmount, sellCashAmount, settlementDate as calcSettlementDate, sharesBeforeExDate, availableShares } from '../../lib/stock'
 import { availableForSettlement } from '../../lib/engine'
 import { formatNumber } from '../../lib/format'
 import { todayStr, formatMd } from '../../lib/date'
@@ -63,7 +63,7 @@ export function initStockState(stx, accounts) {
 }
 
 // 呼叫端仍傳 accounts prop，但已與 store 同源、此處不再解構使用；M3 收尾時連呼叫端一併清
-export default function StockFields({ state, setState }) {
+export default function StockFields({ state, setState, editingId = null }) {
   const accounts = useCollection('accounts')
   const brokers = useCollection('brokers')
   const allTxns = useCollection('transactions')
@@ -98,9 +98,7 @@ export default function StockFields({ state, setState }) {
         !('cashAmount' in patch) &&
         ['cashPerShare', 'symbol', 'securitiesAccountId', 'tradeDate', 'side'].some((k) => k in patch)
       ) {
-        const held = computeHoldings(stockTxns, [], { asOf: next.tradeDate }).holdings.find(
-          (h) => h.securitiesAccountId === next.securitiesAccountId && h.symbol === next.symbol,
-        )
+        const held = sharesBeforeExDate(stockTxns, { ...next, exDate: next.tradeDate })
         const per = parseFloat(next.cashPerShare) || 0
         if (per > 0 && held?.shares > 0) next.cashAmount = String(Math.round(per * held.shares))
         if (!next.name && held?.name) next.name = held.name
@@ -128,14 +126,22 @@ export default function StockFields({ state, setState }) {
     : 0
   const cashAmount = s.side === 'buy' ? buyCashAmount(gross, fee) : sellCashAmount(gross, fee, tax)
 
-  // 配息：用除息日當下的持股股數回推現金股利總額，省去手算（可覆寫）
+  // 配息：用除息日前一天的持股股數回推現金股利總額，省去手算（可覆寫）
   const heldShares = useMemo(() => {
     if (!isDividend || !s.symbol || !s.securitiesAccountId) return 0
-    const { holdings } = computeHoldings(stockTxns, [], { asOf: s.tradeDate })
-    return holdings.find(
-      (h) => h.securitiesAccountId === s.securitiesAccountId && h.symbol === s.symbol,
-    )?.shares ?? 0
+    return sharesBeforeExDate(stockTxns, {
+      securitiesAccountId: s.securitiesAccountId, symbol: s.symbol, exDate: s.tradeDate,
+    })?.shares ?? 0
   }, [isDividend, s.symbol, s.securitiesAccountId, s.tradeDate, stockTxns])
+
+  // 賣出：這天還能賣幾股。null＝不是賣出或還沒填代號
+  const sellable = useMemo(() => {
+    if (s.side !== 'sell' || !s.symbol || !s.securitiesAccountId) return null
+    return availableShares(stockTxns, {
+      securitiesAccountId: s.securitiesAccountId, symbol: s.symbol, tradeDate: s.tradeDate, excludeId: editingId,
+    })
+  }, [s.side, s.symbol, s.securitiesAccountId, s.tradeDate, stockTxns, editingId])
+  const oversold = sellable != null && sharesNum > sellable
 
   const perShare = parseFloat(s.cashPerShare) || 0
   const divCash = parseInt(s.cashAmount, 10) || 0
@@ -255,13 +261,13 @@ export default function StockFields({ state, setState }) {
             </div>
           </div>
 
-          {/* 現金股利總額：預設由「每股 × 除息日持股」回推，可覆寫 */}
+          {/* 現金股利總額：預設由「每股 × 除息前一日持股」回推，可覆寫 */}
           <div>
             <div className="flex items-baseline justify-between mb-1.5">
               <span className="text-[13px] text-text-secondary">現金股利總額</span>
               {heldShares > 0 && (
                 <span className="text-[11px] text-text-tertiary tabular-nums">
-                  除息日持股 {formatNumber(heldShares)} 股
+                  除息前一日持股 {formatNumber(heldShares)} 股
                 </span>
               )}
             </div>
@@ -311,6 +317,13 @@ export default function StockFields({ state, setState }) {
               </div>
             </div>
           </div>
+
+          {sellable != null && (
+            <p className={`-mt-1.5 px-1 text-[13px] tabular-nums ${oversold ? 'text-warning-text font-medium' : 'text-text-tertiary'}`}>
+              {oversold && <FontAwesomeIcon icon={faTriangleExclamation} className="text-[11px] mr-1.5" />}
+              可賣 {formatNumber(sellable)} 股{oversold ? '，賣出股數超過持股，請確認是否漏記買進' : ''}
+            </p>
+          )}
 
           {/* 券商 */}
           <RowButton

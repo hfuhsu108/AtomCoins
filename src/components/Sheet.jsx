@@ -1,8 +1,10 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
+import useBackClose from '../hooks/useBackClose'
 
 // 通用底部彈出面板：手機貼底、桌面置中。選擇器（分類/帳戶/對象）共用。
 export default function Sheet({ open, onClose, title, children, bodyClassName = '' }) {
+  useBackClose(open, onClose)
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center">

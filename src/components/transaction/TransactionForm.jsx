@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faXmark,
@@ -15,6 +15,7 @@ import {
   faPlus,
   faTrash,
   faBookmark,
+  faRotateLeft,
 } from '@fortawesome/free-solid-svg-icons'
 import { useCollection, useSettings } from '../../db/DataProvider'
 import {
@@ -30,9 +31,18 @@ import {
   recordInvoice,
   createTemplate,
   updateTemplate,
+  deleteTransaction,
+  deleteTransactionGroup,
+  deleteInstallmentPlan,
+  deleteStockTransaction,
+  deleteRecurringRule,
+  unrecordInvoice,
 } from '../../db/repo'
 import { useAsyncAction, settle } from '../../hooks/useAsyncAction'
+import useBackClose from '../../hooks/useBackClose'
 import { useConfirm } from '../ConfirmSheet'
+import { useNotice, NOTICE_MS } from '../NoticeProvider'
+import { useHiddenAmount } from '../HiddenAmountProvider'
 import Sheet from '../Sheet'
 import {
   FEE_CATEGORY_ID,
@@ -48,7 +58,10 @@ import { processRecurringRules, fireReminder } from '../../lib/recurring'
 import { formatNumber } from '../../lib/format'
 import { invoiceItemsSummary, invoiceAmountDiff } from '../../lib/invoiceRecord'
 import { getIcon, ACCOUNT_TYPE_ICON } from '../../lib/icons'
-import { toAmount, hasOperator, prettyExpr, applyKey } from '../../lib/calc'
+import { splitProblem, splitsForType, recurringFrequency, formChanged, frequentCategories } from '../../lib/txForm'
+import { readDraft, writeDraft, clearDraft } from '../../lib/draft'
+import { availableShares } from '../../lib/stock'
+import { toAmount,hasOperator, prettyExpr, applyKey } from '../../lib/calc'
 import NumberPad from './NumberPad'
 import CategoryPicker from './CategoryPicker'
 import AccountPicker from './AccountPicker'
@@ -246,7 +259,8 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
   const merchantAliases = useCollection('merchantAliases')
   const tags = useCollection('tags')
   const txns = useCollection('transactions')
-  const invoices = useCollection('invoices')
+  const stockTxns = useCollection('stockTransactions')
+  const invoices =useCollection('invoices')
   const invoiceSuggestions = useCollection('invoiceSuggestions')
 
   const [stockState, setStockState] = useState(() => initStockState(initialStock, accounts))
@@ -274,13 +288,17 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
             recurring: ruleMode ? { unit: 'month', interval: 1, mode: 'immediate' } : null,
           }),
   )
-  // 「存檔並再記一筆」成功後的短暫提示（表單不關，使用者要知道上一筆確實記下了）
+  // 表單剛打開時的內容，用來判斷有沒有還沒儲存的東西
+  const [baseline, setBaseline] = useState(() => ({ state, stockState }))
+  // 「存檔並再記一筆」成功後的短暫提示 { text, undo }（表單不關，使用者要知道上一筆確實記下了）
   const [savedFlash, setSavedFlash] = useState(null)
   useEffect(() => {
     if (!savedFlash) return
-    const t = setTimeout(() => setSavedFlash(null), 2500)
+    const t = setTimeout(() => setSavedFlash(null), NOTICE_MS)
     return () => clearTimeout(t)
   }, [savedFlash])
+  const notify = useNotice()
+  const { hidden } = useHiddenAmount()
   // 開啟中的選擇器：{ kind:'category'|'account'|'counterparty', target }
   const [picker, setPicker] = useState(null)
   // 歸帳時預設展開進階區，讓帶入的商家（別名解析後）與「設別名」快捷可見
@@ -295,6 +313,21 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
   )
 
   const set = (patch) => setState((s) => ({ ...s, ...patch }))
+
+  // 記錄日往後改時，原本設的入帳日可能變成早於記錄日，那就回到「與記錄日相同」
+  const setTradeDate = (tradeDate) =>
+    setState((s) => ({ ...s, tradeDate, postingDate: s.postingDate > tradeDate ? s.postingDate : null }))
+
+  // 切換型別時清掉新型別用不到的設定：分期只有支出能設、週期只有收支能設，
+  // 留著的話畫面上看不到、存檔卻仍會照做
+  const switchType = (type) =>
+    setState((s) => ({
+      ...s,
+      type,
+      splits: splitsForType(s.splits, type, lookups.cat),
+      installment: type === 'expense' ? s.installment : null,
+      recurring: type === 'expense' || type === 'income' ? s.recurring : null,
+    }))
 
   // 歸帳時依商家比對歷史，猜這家店平常用哪個帳戶付（發票本身沒有付款欄位可查）。
   // 走 useMemo 而不是塞進 stateFromInvoice 的初始值：useState 的 initializer 只跑一次，
@@ -314,6 +347,8 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
   useEffect(() => {
     const rows = initialInvoice && invoiceSugg ? splitsFromSuggestion(initialInvoice, invoiceSugg) : null
     if (!rows?.some((r) => r.categoryId)) return
+    // 系統補上的分類不是使用者填的，不算「還沒儲存的內容」
+    setBaseline((b) => ({ ...b, state: { ...b.state, splits: rows } }))
     setState((s) => {
       // 只在使用者完全沒動過分類與金額時補套；動過就永不覆蓋（補套後 categoryId 有值，也不會再套第二次）
       const pristine =
@@ -400,6 +435,16 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
 
   // 快捷 chips 的顯示清單：已被刪除的分類直接濾掉，濾完沒剩就整行不渲染
   const topCats = merchantTopCats.filter((t) => lookups.cat[t.categoryId])
+  // 一般記帳沒有商家可比對，改列自己近 90 天最常用的分類，省掉開選單再找的步驟
+  const frequentCats = useMemo(() => {
+    if (initialTx || initialInvoice || !isExpenseLike) return []
+    return frequentCategories(txns, type, {
+      from: addDays(todayStr(), -90),
+      isUsable: (id) =>
+        lookups.cat[id]?.kind === type && id !== UNCATEGORIZED_EXPENSE_ID && id !== UNCATEGORIZED_INCOME_ID,
+    }).map((categoryId) => ({ categoryId }))
+  }, [initialTx, initialInvoice, isExpenseLike, type, txns, lookups])
+  const quickCats = initialInvoice ? topCats : frequentCats
 
   // 套用到目前作用中的那一列，故拆帳與未拆帳走同一條路徑
   const applyTopCat = (categoryId) => {
@@ -519,7 +564,9 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         return { ...s, splits }
       })
     } else if (p.kind === 'account') {
-      if (p.target === 'main') set({ accountId: id })
+      // 分期只對信用卡成立：換成其他帳戶時開關會被鎖住，不在這裡清掉就再也關不掉
+      if (p.target === 'main')
+        set({ accountId: id, ...(lookups.acc[id]?.type === 'credit_card' ? {} : { installment: null }) })
       else if (p.target === 'from') set({ fromAccountId: id })
       else if (p.target === 'to') set({ toAccountId: id })
       else if (p.target === 'funding')
@@ -543,11 +590,28 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
   // ── 儲存 ───────────────────────────────────────────────────
   const isCardAccount = lookups.acc[accountId]?.type === 'credit_card'
 
+  // 金額算不出來或拆帳列有負數：存下來會和畫面上的合計不同，所以擋下並說明
+  const amountProblem = isStock
+    ? null
+    : isExpenseLike
+      ? splitProblem(state.splits)
+      : splitProblem([{ expr: state.amountExpr }]) ??
+        (isTransfer && toAmount(state.feeExpr) === null ? '手續費的算式無法計算，請修正' : null)
+
+  // 帳戶可能已被刪除（預設帳戶、範本、週期規則都存著帳戶 id），存下去這筆錢不會進任何帳戶。
+  // 期初借貸本來就沒有帳戶，不檢查。
+  const accountMissing = isTransfer
+    ? !lookups.acc[fromAccountId] || !lookups.acc[state.toAccountId]
+    : !isStock && !initialTx?.isOpening && !lookups.acc[accountId]
+
+  const formProblem = amountProblem ?? (total > 0 && accountMissing && !templateMode ? '請先選擇帳戶' : null)
+
   const canSave = (() => {
     if (isStock) return stockCanSave(stockState)
-    if (total <= 0) return false
+    if (total <= 0 || amountProblem || accountMissing) return false
     if (isExpenseLike) {
-      if (state.installment) return !!state.installment.fundingAccountId && state.installment.periods >= 2
+      if (state.installment)
+        return isCardAccount && !multiRow && !!lookups.acc[state.installment.fundingAccountId] &&state.installment.periods >= 2
       return true
     }
     if (isTransfer) return fromAccountId && state.toAccountId && fromAccountId !== state.toAccountId
@@ -679,30 +743,114 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
   }
 
   // 「存檔並再記一筆」只給純新增：編輯、歸帳、規則、範本、提醒入帳、股票都是一次一筆的情境
-  const canSaveAgain = !initialTx && !initialInvoice && !initialStock && !payloadOnly && !fireRule && !isStock
+  const isPlainNew = !initialTx && !initialInvoice && !initialStock && !payloadOnly && !fireRule
+  const canSaveAgain = isPlainNew && !isStock
+
+  // ── 未儲存的內容 ────────────────────────────────────────────
+  // 新增時只切換型別不算填過東西；編輯既有資料時改型別就是改內容
+  const ignored = initialTx || initialRule || initialTemplate ? [] : ['type']
+  const txDirty = formChanged(state, baseline.state, ignored)
+  const dirty = txDirty || formChanged(stockState, baseline.stockState)
+
+  // 上次離開時沒存的一筆（草稿的用途見 lib/draft）。股票有自己的表單，不存草稿
+  const [draft, setDraft] = useState(() => (isPlainNew ? readDraft() : null))
+  const draftWritten = useRef(false)
+  useEffect(() => {
+    if (!isPlainNew) return
+    if (txDirty) {
+      writeDraft(state)
+      draftWritten.current = true
+    } else if (draftWritten.current) {
+      clearDraft()
+      draftWritten.current = false
+    }
+  }, [isPlainNew, txDirty, state])
+  const dropDraft = () => {
+    if (!isPlainNew) return
+    clearDraft()
+    setDraft(null)
+  }
+
+  const requestClose = async () => {
+    if (busy) return // 寫入中：存完會自己關，這時再關一次會多退一頁
+    if (dirty) {
+      const leave = await confirm({
+        title: '還沒儲存',
+        message: '離開後，剛才填的內容不會保留。',
+        confirmLabel: '不儲存，離開',
+        cancelLabel: '繼續填',
+        danger: true,
+      })
+      if (!leave) return
+      dropDraft()
+    }
+    onClose?.()
+  }
+  useBackClose(true, requestClose)
+
   // 連記幾筆通常是同一天、同一個付款帳戶，這兩樣與型別保留，其他清空
-  const resetForAnother = (savedLabel) => {
-    setState((s) => blankState({
-      type: s.type,
-      tradeDate: s.tradeDate,
-      accountId: s.accountId,
-      fromAccountId: s.fromAccountId,
-    }))
+  const resetForAnother = () => {
+    const next = blankState({
+      type: state.type,
+      tradeDate: state.tradeDate,
+      accountId: state.accountId,
+      fromAccountId: state.fromAccountId,
+    })
+    setState(next)
+    setBaseline({ state: next, stockState })
     setAdvOpen(false)
     setEditingFee(false)
-    setSavedFlash(`已記下 ${savedLabel}`)
+  }
+
+  // 存檔成功後的收尾。undo 只給新增：id 都在寫入前先產好，離線時也能復原
+  const finish = (text, undo = null, again = false) => {
+    dropDraft()
+    if (again) {
+      resetForAnother()
+      setSavedFlash({ text, undo })
+    } else {
+      notify(text, undo)
+      onSaved?.()
+    }
+  }
+  const undoSaved = () => {
+    const { undo } = savedFlash
+    setSavedFlash(null)
+    run(async () => {
+      await settle(undo())
+      setSavedFlash({ text: '已復原' })
+    })
   }
 
   const save = (again = false) => {
     // 範本可以只有分類沒有金額（套用時再填），故換一套可存判準
     if (templateMode ? !canSaveTemplate : !canSave) return
-    const savedLabel = amountStr
+    // 提示會留在首頁等處，遮金額時不能把數字露出來
+    const savedText = `已記下${typeMeta.label}${hidden ? '' : ` NT$ ${formatNumber(total)}`}`
 
     run(async () => {
       if (isStock) {
         const record = buildStockRecord(stockState, brokers)
-        await settle(initialStock ? updateStockTransaction(initialStock.id, record) : createStockTransaction(record))
-        onSaved?.()
+        if (record.side === 'sell') {
+          const available = availableShares(stockTxns, { ...record, excludeId: initialStock?.id })
+          if (
+            record.shares > available &&
+            !(await confirm({
+              title: '賣出超過持股',
+              message: `${record.symbol} 可賣 ${formatNumber(available)} 股，這筆賣出 ${formatNumber(record.shares)} 股。存檔後持股與損益會算錯，通常是漏記了買進。仍要儲存？`,
+              confirmLabel: '仍要儲存',
+              danger: true,
+            }))
+          ) return
+        }
+        if (initialStock) {
+          await settle(updateStockTransaction(initialStock.id, record))
+          finish('已儲存修改')
+        } else {
+          const id = newId()
+          await settle(createStockTransaction({ ...record, id }))
+          finish(`已記下 ${record.name || record.symbol}`, () => deleteStockTransaction(id))
+        }
         return
       }
 
@@ -716,12 +864,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         const data = {
           name: ruleName(),
           payload: { ...list[0] },
-          frequency: {
-            unit: r.unit,
-            interval: r.interval ?? 1,
-            // 錨定「幾號」，否則 31 號的規則被 2 月夾成 28 之後就再也回不到 31（見 date.js advanceDate）
-            ...(r.unit === 'week' ? {} : { anchorDay: Number(state.tradeDate.slice(8, 10)) }),
-          },
+          frequency: recurringFrequency(r, state.tradeDate),
           postingMode: r.mode,
           nextDate: state.tradeDate,
         }
@@ -729,7 +872,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         await settle(initialRule ? updateRecurringRule(initialRule.id, data) : createRecurringRule(data))
         // 首次發生日就是今天且為自動入帳時，讓它當場生效，而不是等下次開 app
         await settle(processRecurringRules())
-        onSaved?.()
+        finish('已儲存週期規則')
         return
       }
 
@@ -738,7 +881,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
       if (templateMode) {
         if (initialTemplate) {
           await settle(updateTemplate(initialTemplate.id, { payload: buildTemplatePayload() }))
-          onSaved?.()
+          finish('已儲存範本')
         } else {
           setTplNameOpen(true)
         }
@@ -759,8 +902,9 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
             confirmLabel: '仍要歸帳',
           }))
         ) return
-        await settle(recordInvoice(initialInvoice.id, list))
-        onSaved?.()
+        const transactionId = newId()
+        await settle(recordInvoice(initialInvoice.id, [{ ...list[0], id: transactionId }, ...list.slice(1)]))
+        finish(savedText, () => unrecordInvoice({ id: initialInvoice.id, transactionId }))
         return
       }
 
@@ -782,14 +926,15 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
           tagIds: [],
           splits: [{ categoryId, amount: total, note: null, tagIds: src?.tagIds ?? [] }],
         }
+        const planId = newId()
         await settle(createInstallmentPlan({
           expense,
           periods: state.installment.periods,
           startDate: state.installment.startDate,
           fundingAccountId: state.installment.fundingAccountId,
+          planId,
         }))
-        if (again) resetForAnother(savedLabel)
-        else onSaved?.()
+        finish(savedText, () => deleteInstallmentPlan(planId), again)
         return
       }
 
@@ -799,7 +944,8 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
       // 週期提醒入帳：交易與規則推進同批寫入（見 fireReminder），不走下面一般新增的路徑
       if (fireRule) {
         await settle(fireReminder(fireRule, list))
-        onSaved?.()
+        // 不給復原：規則的下次日期已一起往後推，只刪交易會讓這一期憑空消失
+        finish(savedText)
         return
       }
 
@@ -834,17 +980,23 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
           ) return
           await settle(replaceTransactionGroup(initialTx, list))
         }
-      } else if (list.length === 1) {
-        await settle(createTransaction(list[0]))
-      } else {
-        await settle(createLinkedTransactions(list))
+        finish('已儲存修改')
+        return
       }
+
+      const createdId = newId()
+      const isGroup = list.length > 1
+      await settle(isGroup
+        ? createLinkedTransactions(list, createdId)
+        : createTransaction({ ...list[0], id: createdId }))
 
       // 週期性：記下本筆後另建規則，nextDate=本筆記錄日後推一個週期（payload 用主筆範本，
       // 不含 id/時間戳，tradeDate/postingDate 於觸發時以當期日期覆寫）
-      if (!initialTx && state.recurring) {
-        const freq = { unit: state.recurring.unit, interval: state.recurring.interval ?? 1 }
+      const ruleId = state.recurring ? newId() : null
+      if (ruleId) {
+        const freq = recurringFrequency(state.recurring, state.tradeDate)
         await settle(createRecurringRule({
+          id: ruleId,
           name: list[0].note ?? typeMeta?.label ?? '週期',
           payload: { ...list[0] },
           frequency: freq,
@@ -853,8 +1005,12 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         }))
       }
 
-      if (again && canSaveAgain) resetForAnother(savedLabel)
-      else onSaved?.()
+      // 兩個刪除同時送出而不是一個等一個：離線時前一個等不到回應，後一個就永遠不會執行
+      const undo = () => Promise.all([
+        isGroup ? deleteTransactionGroup(createdId) : deleteTransaction(createdId),
+        ruleId && deleteRecurringRule(ruleId),
+      ])
+      finish(savedText, undo, again && canSaveAgain)
     })
   }
 
@@ -876,7 +1032,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         ? !!state.counterpartyId
         : false
   const templateBlocked = isStock || !!state.installment || !!state.recurring || hasAdvance || !!state.advancedBy
-  const canSaveTemplate = !templateBlocked && templateHasContent
+  const canSaveTemplate = !templateBlocked && templateHasContent && !amountProblem
 
   // 以目前表單狀態組 payload（不含 id／日期／戳記，剝殼仿 recurring occurrenceFromRule）
   const buildTemplatePayload = () => {
@@ -914,7 +1070,8 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
       await settle(createTemplate({ name, payload: buildTemplatePayload(), sortOrder: Date.now() }))
       setTplNameOpen(false)
       // 從設定頁「新增範本」進來的，存完就把整張表單收掉
-      if (templateMode) onSaved?.()
+      if (templateMode) finish('已儲存範本')
+      else setSavedFlash({ text: '已存為範本，這筆還沒記下' })
     })
   }
 
@@ -933,7 +1090,8 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
       {/* header */}
       <header className="flex items-center justify-between px-3.5 pt-4 pb-3 bg-surface border-b border-line flex-none">
         <button
-          onClick={onClose}
+          onClick={requestClose}
+          aria-label="關閉"
           className="w-[38px] h-[38px] rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center text-[17px]"
         >
           <FontAwesomeIcon icon={faXmark} />
@@ -979,8 +1137,28 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         <div className="px-3.5 py-2 bg-error-bg text-error text-[13px] flex-none">{error || deleteError}</div>
       )}
       {savedFlash && !error && (
-        <div className="px-3.5 py-2 bg-success-bg text-success text-[13px] flex-none flex items-center gap-1.5">
-          <FontAwesomeIcon icon={faCheck} className="text-xs" /> {savedFlash}
+        <div className="px-3.5 min-h-9 bg-success-bg text-success text-[13px] flex-none flex items-center gap-1.5">
+          <FontAwesomeIcon icon={faCheck} className="text-xs" />
+          <span className="flex-1 min-w-0 truncate">{savedFlash.text}</span>
+          {savedFlash.undo && (
+            <button onClick={undoSaved} className="flex-none flex items-center gap-1.5 h-9 px-2 text-brand font-semibold">
+              <FontAwesomeIcon icon={faRotateLeft} className="text-xs" /> 復原
+            </button>
+          )}
+        </div>
+      )}
+      {draft && !dirty && (
+        <div className="px-3.5 min-h-11 bg-surface-alt text-[13px] flex-none flex items-center gap-1">
+          <span className="flex-1 min-w-0 truncate">
+            上次有一筆{TYPES.find((t) => t.id === draft.type)?.label}沒存
+          </span>
+          <button onClick={dropDraft} className="flex-none h-11 px-3 text-text-secondary">不用了</button>
+          <button
+            onClick={() => setState({ ...blankState(), ...draft })}
+            className="flex-none h-11 px-3 text-brand font-semibold"
+          >
+            接著填
+          </button>
         </div>
       )}
 
@@ -999,7 +1177,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
                 key={t.id}
                 onClick={() => {
                   setEditingFee(false)
-                  set({ type: t.id })
+                  switchType(t.id)
                 }}
                 className={`flex-none px-[18px] py-2 rounded-pill text-sm font-semibold whitespace-nowrap border ${
                   active
@@ -1055,24 +1233,31 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         </div>
       )}
 
+      {/* 儲存鈕不能按的原因，緊貼金額顯示 */}
+      {formProblem && (
+        <div className="px-[18px] py-2 bg-warning-bg text-warning-text text-[13px] flex-none">{formProblem}</div>
+      )}
+
       {/* scroll body（min-h-0：flex item 預設 min-height:auto 會被長內容撐開，導致底部與 NumberPad 被擠出視窗）*/}
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
         {/* stock type: dedicated body, no amount header or NumberPad */}
         {isStock ? (
-          <StockFields state={stockState} setState={setStockState} />
+          <StockFields state={stockState} setState={setStockState} editingId={initialStock?.id} />
         ) : (
         <>
-        {/* account + date row（轉帳除外，轉帳自有轉出/入）*/}
-        {!isTransfer && (
+        {/* account + date row（轉帳自有轉出/入，這列只放日期；轉帳範本兩樣都沒有，整列不顯示）*/}
+        {!(isTransfer && templateMode) && (
           <div className="px-[18px] py-3 bg-surface border-b border-line">
             <div className="flex gap-2">
-              <button className={chipBase} onClick={() => setPicker({ kind: 'account', target: 'main' })}>
-                <FontAwesomeIcon
-                  icon={getIcon(accountObj?.icon ?? ACCOUNT_TYPE_ICON[accountObj?.type] ?? 'wallet')}
-                  className="text-text-secondary text-xs"
-                />
-                {accountObj?.name ?? '選擇帳戶'}
-              </button>
+              {!isTransfer && (
+                <button className={chipBase} onClick={() => setPicker({ kind: 'account', target: 'main' })}>
+                  <FontAwesomeIcon
+                    icon={getIcon(accountObj?.icon ?? ACCOUNT_TYPE_ICON[accountObj?.type] ?? 'wallet')}
+                    className="text-text-secondary text-xs"
+                  />
+                  {accountObj?.name ?? '選擇帳戶'}
+                </button>
+              )}
               {/* 範本不記日期（套用時一律當天），故不顯示這一格 */}
               {!templateMode && (
                 <label className={`${chipBase} relative cursor-pointer`}>
@@ -1084,14 +1269,15 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
                       : formatMd(state.tradeDate)}
                   <DateInput
                     value={state.tradeDate}
-                    onChange={(e) => e.target.value && set({ tradeDate: e.target.value })}
+                    aria-label="記錄日"
+                    onChange={(e) => e.target.value && setTradeDate(e.target.value)}
                     className="absolute inset-0 opacity-0 cursor-pointer"
                   />
                 </label>
               )}
             </div>
             {/* 帳戶是猜的就要說清楚憑什麼猜——猜錯時使用者才知道該改。手動選過就不再顯示 */}
-            {accountSugg && state.accountId == null && (
+            {accountSugg && !isTransfer && state.accountId == null && (
               <p className="text-[11px] text-text-tertiary mt-1.5 px-0.5">
                 依「{accountSugg.merchant}」過去 {accountSugg.count} 筆紀錄自動選填帳戶
               </p>
@@ -1143,18 +1329,18 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
                 onRemove={removeSplit}
                 onMarkAdvance={markAdvance}
                 onOpenTags={(i) => setPicker({ kind: 'tag', target: i })}
-                canAdvance={type === 'expense' && !state.advancedBy}
+                canAdvance={type === 'expense' && !state.advancedBy && !state.recurring}
                 onAddSplit={addSplit}
                 total={total}
                 targetTotal={initialInvoice?.totalAmount ?? 0}
               />
             )}
 
-            {/* 這家店過去記過的分類，一鍵套到作用中那一列。歸帳時才有意義（一般記帳沒有商家可比對）*/}
-            {topCats.length > 0 && (
+            {/* 常用分類，一鍵套到作用中那一列。歸帳時列這家店記過的，一般記帳列自己最常用的 */}
+            {quickCats.length > 0 && (
               <div className="flex items-center flex-wrap gap-1.5 mt-2 px-0.5">
-                <span className="text-[11px] text-text-tertiary flex-none">這家店常用</span>
-                {topCats.map((t) => {
+                <span className="text-[11px] text-text-tertiary flex-none">{initialInvoice ? '這家店常用' : '常用'}</span>
+                {quickCats.map((t) => {
                   const cat = lookups.cat[t.categoryId]
                   const parent = cat.parentId ? lookups.cat[cat.parentId] : cat
                   const color = parent?.color ?? null
@@ -1162,7 +1348,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
                     <button
                       key={t.categoryId}
                       onClick={() => applyTopCat(t.categoryId)}
-                      className={`flex items-center gap-1.5 text-[12px] rounded-pill px-2.5 py-1 ${
+                      className={`flex items-center gap-1.5 h-9 text-[13px] rounded-pill px-3 ${
                         color ? '' : 'bg-surface-alt text-text-secondary'
                       }`}
                       style={
@@ -1173,7 +1359,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
                     >
                       <FontAwesomeIcon icon={getIcon(cat.icon ?? parent?.icon)} className="text-[11px]" />
                       {cat.parentId ? `${parent?.name ?? ''}·${cat.name}` : cat.name}
-                      <span className="opacity-60 tabular-nums">{t.count}</span>
+                      {t.count && <span className="opacity-60 tabular-nums">{t.count}</span>}
                     </button>
                   )
                 })}
@@ -1183,7 +1369,8 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
             {/* 動作列：拆帳／應收（我墊別人）／應付（別人墊我）／進階。
                 應收與應付互斥，各自 active 時的高亮是移除 toggle 後唯一的開關狀態指示。*/}
             <div className="flex gap-1.5 mt-3">
-              <ActionBtn icon={faScissors} label="拆帳" onClick={addSplit} />
+              {/* 分期只會建立一筆單一分類的支出，拆帳與代墊都存不進去 */}
+              <ActionBtn icon={faScissors} label="拆帳" disabled={!!state.installment} onClick={addSplit} />
               {/* 週期規則只存得下主筆：代墊會拆出獨立的應收，每期都會靜默丟掉那一筆，故不提供。
                   一般拆帳不受影響（仍是同一筆交易的多個拆帳列）。*/}
               {type === 'expense' && !payloadOnly && (
@@ -1191,7 +1378,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
                   icon={faHandHoldingDollar}
                   label="應收"
                   active={hasAdvance}
-                  disabled={!!state.advancedBy}
+                  disabled={!!state.advancedBy || !!state.installment || !!state.recurring}
                   onClick={() => markAdvance(state.activeSplit)}
                 />
               )}
@@ -1273,7 +1460,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
                     與「由他人代墊」互斥：分期只寫 expense＋N 筆轉帳，會靜默丟掉應付那筆 */}
                 {type === 'expense' && !initialTx && !initialInvoice && !fireRule && !state.advancedBy && !payloadOnly && (
                   <InstallmentBox
-                    enabled={isCardAccount}
+                    blockedReason={!isCardAccount ? '僅信用卡帳戶可分期' : multiRow ? '有拆帳或代墊時不能分期' : null}
                     installment={state.installment}
                     total={total}
                     fundingObj={lookups.acc[state.installment?.fundingAccountId]}
@@ -1287,7 +1474,12 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
                     與「由他人代墊」互斥：規則 payload 只留主筆，每期都會漏記應付 */}
                 {/* ruleMode 時這一區改為常駐在備註上方（規則設定是主角，不該摺在進階裡）*/}
                 {!initialTx && !initialInvoice && !fireRule && !state.installment && !state.advancedBy && !payloadOnly && (
-                  <RecurringBox recurring={state.recurring} onToggle={toggleRecurring} onSet={setRecurring} />
+                  <RecurringBox
+                    recurring={state.recurring}
+                    blockedReason={type === 'expense' && hasAdvance ? '有代墊時不能設為週期' : null}
+                    onToggle={toggleRecurring}
+                    onSet={setRecurring}
+                  />
                 )}
               </div>
             )}
@@ -1861,7 +2053,7 @@ function AdvancedByBox({ counterparty, total, onPick }) {
   )
 }
 
-function InstallmentBox({ enabled, installment, total, fundingObj, onToggle, onSet, onPickFunding }) {
+function InstallmentBox({ blockedReason, installment, total, fundingObj, onToggle, onSet, onPickFunding }) {
   const on = !!installment
   const periods = installment?.periods ?? 0
   const per = on && periods ? Math.floor(total / periods) : 0
@@ -1871,9 +2063,9 @@ function InstallmentBox({ enabled, installment, total, fundingObj, onToggle, onS
       <div className="flex items-center justify-between">
         <div>
           <span className="text-sm text-text-secondary">分期付款</span>
-          {!enabled && <span className="block text-[11px] text-text-tertiary mt-0.5">僅信用卡帳戶可分期</span>}
+          {blockedReason && <span className="block text-[11px] text-text-tertiary mt-0.5">{blockedReason}</span>}
         </div>
-        <Toggle checked={on} disabled={!enabled} onChange={onToggle} label="分期付款" />
+        <Toggle checked={on} disabled={!!blockedReason} onChange={onToggle} label="分期付款" />
       </div>
       {on && (
         <>
@@ -1924,7 +2116,7 @@ const UNIT_NOUN = { week: '週', month: '個月', year: '年' }
 // hideToggle / firstDate / onFirstDate 只有「事先設定規則」那條路徑會給：
 // 從記帳表單順手設週期時，首期日是由記錄日往後推算的，沒有獨立的「首次發生日」可調，
 // 那條路徑也就沒有「幾號／星期幾」可選（它一定跟著那筆交易的日期走）。
-function RecurringBox({ recurring, onToggle, onSet, hideToggle = false, firstDate = null, onFirstDate = null }) {
+function RecurringBox({ recurring, blockedReason = null, onToggle, onSet, hideToggle = false, firstDate = null, onFirstDate = null }) {
   const on = !!recurring
   const UNITS = [
     ['week', '每週'],
@@ -1946,8 +2138,11 @@ function RecurringBox({ recurring, onToggle, onSet, hideToggle = false, firstDat
     <div className="bg-surface border border-line rounded-modal p-3 flex flex-col gap-3">
       {!hideToggle && (
         <div className="flex items-center justify-between">
-          <span className="text-sm text-text-secondary">設為週期性</span>
-          <Toggle checked={on} onChange={onToggle} label="設為週期性" />
+          <div>
+            <span className="text-sm text-text-secondary">設為週期性</span>
+            {blockedReason && <span className="block text-[11px] text-text-tertiary mt-0.5">{blockedReason}</span>}
+          </div>
+          <Toggle checked={on} disabled={!!blockedReason} onChange={onToggle} label="設為週期性" />
         </div>
       )}
       {on && (

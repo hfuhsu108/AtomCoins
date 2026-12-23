@@ -8,6 +8,7 @@ import {
 import { firestore, auth } from '../lib/firebase'
 import { newId } from '../lib/id'
 import { advanceDate } from '../lib/date'
+import { planAccountDelete } from '../lib/accountDelete'
 import { SETTINGS_ID, UNCATEGORIZED_EXPENSE_ID, UNCATEGORIZED_INCOME_ID } from './seed'
 
 const now = () => new Date().toISOString()
@@ -85,8 +86,8 @@ export async function deleteTransactionGroup(linkGroupId) {
 }
 
 // 代墊/AA：同一筆消費拆出的多筆交易綁同一 linkGroupId 並一次原子寫入（docs/03 §F）
-export async function createLinkedTransactions(list) {
-  const groupId = newId()
+// groupId 可由呼叫端先產好，理由同 createInstallmentPlan 的 planId
+export async function createLinkedTransactions(list, groupId = newId()) {
   const records = list.map((d) => buildRecord({ ...d, linkGroupId: groupId }))
   const batch = writeBatch(firestore)
   records.forEach((r) => batch.set(ref('transactions', r.id), stripUndefined(r)))
@@ -202,51 +203,22 @@ export async function updateAccount(id, patch) {
 }
 
 // 刪除帳戶（連同所有引用它的交易/股票/帳單/分期一起刪，清其他帳戶的參照，docs/09 需求3）。
-// 使用者已確認 cascade 語義；資料量小，逐 collection 撈進記憶體比對後分批提交（batch 上限 500）。
+// 哪些刪、哪些改由 planAccountDelete 決定；資料量小，逐 collection 撈進記憶體比對後分批提交（batch 上限 500）。
 export async function deleteAccountCascade(accountId) {
-  const [txSnap, stxSnap, stmtSnap, planSnap, acctSnap] = await Promise.all([
-    getDocs(col('transactions')),
-    getDocs(col('stockTransactions')),
-    getDocs(col('creditCardStatements')),
-    getDocs(col('installmentPlans')),
-    getDocs(col('accounts')),
-  ])
-  const ops = [] // { type:'delete'|'update', ref, data? }
-  txSnap.docs.forEach((d) => {
-    const t = d.data()
-    const hit =
-      t.accountId === accountId || t.fromAccountId === accountId || t.toAccountId === accountId ||
-      (t.repayments ?? []).some((r) => r.accountId === accountId)
-    if (hit) ops.push({ type: 'delete', ref: d.ref })
-  })
-  stxSnap.docs.forEach((d) => {
-    const t = d.data()
-    if (t.securitiesAccountId === accountId || t.settlementBankId === accountId) ops.push({ type: 'delete', ref: d.ref })
-  })
-  stmtSnap.docs.forEach((d) => {
-    if (d.data().accountId === accountId) ops.push({ type: 'delete', ref: d.ref })
-  })
-  planSnap.docs.forEach((d) => {
-    const p = d.data()
-    if (p.accountId === accountId || p.fundingAccountId === accountId) ops.push({ type: 'delete', ref: d.ref })
-  })
-  acctSnap.docs.forEach((d) => {
-    const a = d.data()
-    if (a.id === accountId) {
-      ops.push({ type: 'delete', ref: d.ref })
-      return
-    }
-    // 其他帳戶把被刪帳戶當自動扣繳/交割銀行 → 清為 null，避免懸空參照
-    const patch = {}
-    if (a.linkedDebitAccountId === accountId) patch.linkedDebitAccountId = null
-    if (a.defaultSettlementBankId === accountId) patch.defaultSettlementBankId = null
-    if (Object.keys(patch).length) ops.push({ type: 'update', ref: d.ref, data: { ...patch, updatedAt: now() } })
-  })
+  const names = [
+    'transactions', 'stockTransactions', 'creditCardStatements', 'installmentPlans',
+    'accounts', 'recurringRules', 'invoices',
+  ]
+  const snaps = await Promise.all(names.map((name) => getDocs(col(name))))
+  const data = Object.fromEntries(names.map((name, i) => [name, snaps[i].docs.map((d) => d.data())]))
+  const { deletes, updates } = planAccountDelete(accountId, data)
+  // 改動排在刪除前面：超過一批而中途失敗時，帳戶本身（最後一筆）還在，可以重刪一次
+  const ops = [...updates, ...deletes]
   for (let i = 0; i < ops.length; i += 450) {
     const batch = writeBatch(firestore)
     for (const op of ops.slice(i, i + 450)) {
-      if (op.type === 'delete') batch.delete(op.ref)
-      else batch.update(op.ref, stripUndefined(op.data))
+      if (op.data) batch.update(ref(op.col, op.id), stripUndefined({ ...op.data, updatedAt: now() }))
+      else batch.delete(ref(op.col, op.id))
     }
     await batch.commit()
   }
@@ -460,10 +432,10 @@ export async function payCreditCardStatement({ card, fundingAccountId, amount, p
 
 // ── 分期付款（docs/03 §B Model B）──────────────────────────────
 // 主支出全額入卡帳＋N 筆還款轉帳＋方案，全部綁同一 installmentPlanId、writeBatch 原子寫入
-export async function createInstallmentPlan({ expense, periods, startDate, fundingAccountId }) {
+// planId 可由呼叫端先產好：離線時等不到回傳值，要復原就得事先知道 id
+export async function createInstallmentPlan({ expense, periods, startDate, fundingAccountId, planId = newId() }) {
   // periods=0 會除以零建出 Infinity 髒方案：非正整數一律擋下
   if (!Number.isInteger(periods) || periods < 1) throw new Error('分期期數需為 1 以上的整數')
-  const planId = newId()
   const ts = now()
   const total = expense.amount
   const per = Math.floor(total / periods)

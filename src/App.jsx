@@ -2,6 +2,7 @@ import { HashRouter, Routes, Route } from 'react-router-dom'
 import { DataProvider } from './db/DataProvider'
 import { PwaProvider } from './components/PwaProvider'
 import { HiddenAmountProvider } from './components/HiddenAmountProvider'
+import { NoticeProvider } from './components/NoticeProvider'
 import PwaUpdateBanner from './components/PwaUpdateBanner'
 import OfflineBanner from './components/OfflineBanner'
 import ScrollToTop from './components/ScrollToTop'
@@ -23,6 +24,7 @@ export default function App() {
       <HiddenAmountProvider>
       <PwaUpdateBanner />
       <OfflineBanner />
+      <NoticeProvider>
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
@@ -33,6 +35,7 @@ export default function App() {
         <Route path="add" element={<AddTransactionPage />} />
         <Route path="card/:id" element={<CardDetailPage />} />
       </Routes>
+      </NoticeProvider>
       </HiddenAmountProvider>
       </DataProvider>
       </PwaProvider>

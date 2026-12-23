@@ -7,6 +7,7 @@ import { useCollection } from '../../db/DataProvider'
 import { useConfirm } from '../ConfirmSheet'
 import { newId } from '../../lib/id'
 import { accountBalances } from '../../lib/engine'
+import { planAccountDelete, accountDeleteMessage } from '../../lib/accountDelete'
 import { formatBalance } from '../../lib/format'
 import { todayStr } from '../../lib/date'
 import Sheet from '../Sheet'
@@ -73,18 +74,13 @@ export default function AccountEditSheet({ open, account, accounts, brokers = []
   const { run, busy, error } = useAsyncAction()
   const { confirm, confirmElement } = useConfirm()
 
-  // 刪除時會一併清掉的關聯記錄數（交易／股票／帳單）
   const txns = useCollection('transactions')
   const stockTxns = useCollection('stockTransactions')
+  // 以下只供刪除前算出影響範圍
   const statements = useCollection('creditCardStatements')
-  const refCount = account
-    ? txns.filter((t) =>
-        t.accountId === account.id || t.fromAccountId === account.id || t.toAccountId === account.id ||
-        (t.repayments ?? []).some((r) => r.accountId === account.id),
-      ).length +
-      stockTxns.filter((t) => t.securitiesAccountId === account.id || t.settlementBankId === account.id).length +
-      statements.filter((st) => st.accountId === account.id).length
-    : 0
+  const installmentPlans = useCollection('installmentPlans')
+  const recurringRules = useCollection('recurringRules')
+  const invoices = useCollection('invoices')
 
   // 餘額調整入口只開放現金/銀行：信用卡的帳單期別不走 accountBalances，下錨點會讓卡片餘額與
   // 各期帳單、繳費推播永久分岔；證券帳戶則被 netWorth 整個跳過，錨了對淨資產沒有任何效果。
@@ -96,9 +92,10 @@ export default function AccountEditSheet({ open, account, accounts, brokers = []
 
   const handleDelete = async () => {
     if (!account) return
-    const msg = refCount > 0
-      ? `此帳戶有 ${refCount} 筆關聯記錄（交易／股票／帳單），刪除會一併刪除它們，且無法復原。確定刪除？`
-      : '確定刪除此帳戶？此動作無法復原。'
+    const msg = accountDeleteMessage(planAccountDelete(account.id, {
+      transactions: txns, stockTransactions: stockTxns, creditCardStatements: statements,
+      installmentPlans, accounts, recurringRules, invoices,
+    }))
     if (!(await confirm({ title: '刪除帳戶', message: msg, danger: true }))) return
     run(async () => {
       await settle(deleteAccountCascade(account.id))

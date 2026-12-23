@@ -7,6 +7,7 @@ import { collection, getDocs, query, where } from 'firebase/firestore'
 import { firestore, auth } from './firebase'
 import { commitRecurringRun, commitReminderOccurrence, recurringOccurrenceId } from '../db/repo'
 import { todayStr, advanceDate, addDays } from './date'
+import { ruleAccountMissing } from './accountDelete'
 
 const MAX_CATCHUP = 24 // 單一規則單次最多補齊期數，防呆避免落後過久時暴衝
 const DEFERRED_LEAD_DAYS = 35 // deferred 提前產生的視窗（涵蓋下一期）
@@ -27,12 +28,16 @@ export async function processRecurringRules(asOf = todayStr()) {
   const user = auth.currentUser
   if (!user) return 0
   const col = (name) => collection(firestore, 'users', user.uid, name)
-  const snap = await getDocs(col('recurringRules'))
+  const [snap, accountSnap] = await Promise.all([getDocs(col('recurringRules')), getDocs(col('accounts'))])
   const rules = snap.docs.map((d) => d.data())
+  const accountIds = new Set(accountSnap.docs.map((d) => d.id))
   let created = 0
   for (const rule of rules) {
     if (!rule.isActive) continue
     if (rule.postingMode === 'reminder') continue
+    // 刪帳戶時會暫停規則，但更早以前刪掉的帳戶可能還留著啟用中的規則；
+    // 照跑會產生不屬於任何帳戶的支出。不推進 nextDate，改選帳戶後會從停下的那期補齊
+    if (ruleAccountMissing(rule, accountIds)) continue
 
     // 單條 rule 壞資料（如 frequency 非法）不得中斷其他 rule，也不把壞 nextDate 寫回
     try {
