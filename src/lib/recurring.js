@@ -8,6 +8,7 @@ import { firestore, auth } from './firebase'
 import { commitRecurringRun, commitReminderOccurrence, recurringOccurrenceId } from '../db/repo'
 import { todayStr, advanceDate, addDays } from './date'
 import { ruleAccountMissing } from './accountDelete'
+import { nextOccurrencePatch } from './upcoming'
 
 const MAX_CATCHUP = 24 // 單一規則單次最多補齊期數，防呆避免落後過久時暴衝
 const DEFERRED_LEAD_DAYS = 35 // deferred 提前產生的視窗（涵蓋下一期）
@@ -82,8 +83,6 @@ export { dueReminders } from './notifications'
 // 使用者在記帳表單確認某提醒（可先改金額、日期）→ 建立該期交易並推進 nextDate（落後多期僅補當前一期）。
 // 連點或兩台裝置各存一次：固定 id 讓兩次寫到同一份文件，nextDate 也推到同一個值
 export async function fireReminder(rule, list, asOf = todayStr()) {
-  const nextDate = advanceDate(rule.nextDate, rule.frequency)
-  const patch = { nextDate, lastRunAt: asOf }
-  if (rule.endDate && nextDate > rule.endDate) patch.isActive = false
+  const patch = { ...nextOccurrencePatch(rule), lastRunAt: asOf }
   await commitReminderOccurrence(rule.id, rule.nextDate, list, patch)
 }

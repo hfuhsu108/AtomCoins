@@ -18,7 +18,14 @@ import {
   monthlySummary,
   loanTotals,
   pendingByAccount,
+  monthlyCategoryStats,
 } from '../lib/engine'
+import { budgetStatus } from '../lib/budget'
+import { nextOccurrencePatch, upcomingItems } from '../lib/upcoming'
+import { updateRecurringRule } from '../db/repo'
+import { useAsyncAction, settle } from '../hooks/useAsyncAction'
+import { useNotice } from '../components/NoticeProvider'
+import UpcomingCard from '../components/home/UpcomingCard'
 import { dueReminders } from '../lib/recurring'
 import { dueCardPayments, settlementShortfalls } from '../lib/notifications'
 import { formatBalance, formatSigned, formatAmount, formatCardUsed } from '../lib/format'
@@ -54,6 +61,7 @@ export default function HomePage() {
   const rules = useCollection('recurringRules')
   const stockTxns = useCollection('stockTransactions')
   const snapshots = useCollection('netWorthSnapshots')
+  const categories = useCollection('categories')
 
   const { opt } = useHiddenAmount()
   const [compOpen, setCompOpen] = useState(false)
@@ -84,9 +92,20 @@ export default function HomePage() {
 
   // 現餘額／淨資產一律以「今天」為入帳截止：未來入帳日記錄（未入帳）不計入現況
   // 通知區三類：週期提醒＋卡費到期＋交割缺口（階段 7）
-  const cardDues = dueCardPayments(accounts, txns, statements, asOf)
+  const cardDues = useMemo(
+    () => dueCardPayments(accounts, txns, statements, asOf),
+    [accounts, txns, statements, asOf],
+  )
   const shortfalls = settlementShortfalls(accounts, txns, stockTxns, asOf)
   const notifyCount = reminders.length + cardDues.length + shortfalls.length
+  const upcoming = useMemo(
+    () => upcomingItems({ accounts, transactions: txns, stockTransactions: stockTxns, rules, cardDues }, asOf),
+    [accounts, txns, stockTxns, rules, cardDues, asOf],
+  )
+  const budget = useMemo(
+    () => budgetStatus(categories, monthlyCategoryStats(txns, categories, 'expense', year, month).rows),
+    [categories, txns, year, month],
+  )
 
   const balances = accountBalances(accounts, txns, asOf, stockTxns)
   const pending = pendingByAccount(accounts, txns, asOf, stockTxns)
@@ -168,6 +187,8 @@ export default function HomePage() {
           )}
         </div>
 
+        <UpcomingCard items={upcoming} opt={opt} />
+
         {/* 本月收支卡 */}
         <div className="bg-surface border border-line rounded-card shadow-card p-4">
           <div className="flex items-center justify-between">
@@ -195,6 +216,18 @@ export default function HomePage() {
               {formatSigned(balance, opt)}
             </span>
           </div>
+          {budget && (
+            <button
+              onClick={() => navigate('/reports')}
+              className="flex items-center gap-2 w-full pt-2.5 text-[13px] text-left"
+            >
+              <span className="flex-1 text-text-secondary">{budget.left < 0 ? '預算已超支' : '預算剩餘可用'}</span>
+              <span className={`text-[15px] font-semibold tabular-nums ${budget.left < 0 ? 'text-error' : ''}`}>
+                {formatAmount(budget.left, opt)}
+              </span>
+              <FontAwesomeIcon icon={faChevronRight} className="text-text-tertiary text-[10px]" />
+            </button>
+          )}
         </div>
 
         {/* 帳戶列表 */}
@@ -314,11 +347,22 @@ function NotifySection({ title, children }) {
 // 通知區（階段 7 擴充）：卡費到期／交割缺口／週期提醒 三節，空節不顯示
 function NotificationsSheet({ open, reminders, cardDues, shortfalls, opt, onClose }) {
   const navigate = useNavigate()
+  const notify = useNotice()
+  const { run, busy, error } = useAsyncAction()
   const total = reminders.length + cardDues.length + shortfalls.length
   const go = (to) => {
     onClose()
     navigate(to)
   }
+  // 這期不記帳，直接排到下一期。面板要關掉，否則會蓋住「復原」提示
+  const skip = (rule) =>
+    run(async () => {
+      await settle(updateRecurringRule(rule.id, nextOccurrencePatch(rule)))
+      onClose()
+      notify(`已跳過 ${formatMd(rule.nextDate)} 的「${rule.name ?? '週期項目'}」`, () =>
+        updateRecurringRule(rule.id, { nextDate: rule.nextDate, isActive: true }),
+      )
+    })
   return (
     <Sheet open={open} onClose={onClose} title="通知" bodyClassName="overflow-y-auto p-3">
       {total === 0 ? (
@@ -390,6 +434,13 @@ function NotificationsSheet({ open, reminders, cardDues, shortfalls, opt, onClos
                     <div className="text-xs text-text-tertiary tabular-nums">到期 {formatMd(r.nextDate)}</div>
                   </div>
                   <button
+                    onClick={() => skip(r)}
+                    disabled={busy}
+                    className="h-[34px] px-2.5 rounded-btn border border-line text-[13px] font-semibold text-text-secondary flex-none disabled:opacity-40"
+                  >
+                    跳過這期
+                  </button>
+                  <button
                     onClick={() => go(`/add?ruleId=${encodeURIComponent(r.id)}`)}
                     className="flex items-center gap-1.5 h-[34px] px-3 rounded-btn bg-brand text-white text-[13px] font-semibold flex-none"
                   >
@@ -397,6 +448,7 @@ function NotificationsSheet({ open, reminders, cardDues, shortfalls, opt, onClos
                   </button>
                 </div>
               ))}
+              {error && <div className="text-[13px] text-error">{error}</div>}
             </NotifySection>
           )}
         </div>

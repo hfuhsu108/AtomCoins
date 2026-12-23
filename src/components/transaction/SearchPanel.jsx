@@ -61,24 +61,27 @@ function groupByDate(list) {
   return [...map.entries()].map(([date, items]) => ({ date, items }))
 }
 
-// initialAccountId：由首頁點帳戶進來時預填的帳戶篩選（僅作初值，之後由使用者自由改）
-export default function SearchPanel({ txns, categories, accounts, lookups, hidden, initialAccountId = null, onClose, onRowClick, rowActions }) {
+const NO_INITIAL = {}
+
+// initial：由首頁點帳戶、或報表點分類／商家進來時預填的條件（僅作初值，之後由使用者自由改）
+export default function SearchPanel({ txns, categories, accounts, lookups, hidden, initial = NO_INITIAL, onClose, onRowClick, rowActions }) {
   const tags = useCollection('tags')
 
   // 條件在編輯完返回時保留；按「取消」由 TransactionsPage 以 'search.' 前綴清掉
   const [keyword, setKeyword] = useKeptState('search.keyword', '')
-  const [types, setTypes] = useKeptState('search.types', [])
-  const [categoryId, setCategoryId] = useKeptState('search.categoryId', null)
-  const [accountId, setAccountId] = useKeptState('search.accountId', initialAccountId)
+  const [types, setTypes] = useKeptState('search.types', initial.types ?? [])
+  const [categoryId, setCategoryId] = useKeptState('search.categoryId', initial.categoryId ?? null)
+  const [accountId, setAccountId] = useKeptState('search.accountId', initial.accountId ?? null)
+  const [merchant, setMerchant] = useKeptState('search.merchant', initial.merchant ?? null)
   const [tagIds, setTagIds] = useKeptState('search.tagIds', [])
-  const [rangeKey, setRangeKey] = useKeptState('search.rangeKey', 'all')
-  const [dateFrom, setDateFrom] = useKeptState('search.dateFrom', '')
-  const [dateTo, setDateTo] = useKeptState('search.dateTo', '')
+  const [rangeKey, setRangeKey] = useKeptState('search.rangeKey', initial.dateFrom ? 'custom' : 'all')
+  const [dateFrom, setDateFrom] = useKeptState('search.dateFrom', initial.dateFrom ?? '')
+  const [dateTo, setDateTo] = useKeptState('search.dateTo', initial.dateTo ?? '')
   const [amountMin, setAmountMin] = useKeptState('search.amountMin', '')
   const [amountMax, setAmountMax] = useKeptState('search.amountMax', '')
   // 掛載當下已有任何條件＝返回看結果（或首頁帶帳戶進來），不要彈出鍵盤蓋住清單
   const [focusOnOpen] = useState(
-    () => !(keyword || types.length || categoryId || accountId || tagIds.length || dateFrom || dateTo || amountMin || amountMax),
+    () => !(keyword || types.length || categoryId || accountId || merchant || tagIds.length || dateFrom || dateTo || amountMin || amountMax),
   )
   const [tagOpen, setTagOpen] = useState(false)
   const [catOpen, setCatOpen] = useState(false)
@@ -106,18 +109,22 @@ export default function SearchPanel({ txns, categories, accounts, lookups, hidde
     () =>
       filterTransactions(
         txns,
-        { keyword, types, categoryId, accountId, tagIds, dateFrom, dateTo, amountMin, amountMax },
+        { keyword, types, categoryId, accountId, merchant, tagIds, dateFrom, dateTo, amountMin, amountMax },
         lookups,
       ),
-    [txns, keyword, types, categoryId, accountId, tagIds, dateFrom, dateTo, amountMin, amountMax, lookups],
+    [txns, keyword, types, categoryId, accountId, merchant, tagIds, dateFrom, dateTo, amountMin, amountMax, lookups],
   )
 
-  // 合計要帶 criteria：有標籤條件時只加總命中的拆帳列（見 search.js）
-  const totals = useMemo(() => searchTotals(filtered, { tagIds }), [filtered, tagIds])
+  // 合計要帶 criteria：有分類或標籤條件時只加總命中的拆帳列（見 search.js）
+  const totals = useMemo(
+    () => searchTotals(filtered, { categoryId, tagIds }, lookups),
+    [filtered, categoryId, tagIds, lookups],
+  )
   const sorted = useMemo(() => filtered.toSorted(byNewest), [filtered])
   const days = useMemo(() => groupByDate(sorted.slice(0, CAP)), [sorted])
 
-  const selectedCat = categoryId ? categories.find((c) => c.id === categoryId) : null
+  // 查不到的分類（報表的「未分類」）也要有名字，否則看起來像沒有篩選
+  const selectedCat = categoryId ? categories.find((c) => c.id === categoryId) ?? { name: '未分類' } : null
   const selectedAcc = accountId ? accounts.find((a) => a.id === accountId) : null
   // 標籤顯示值：第一個名稱＋餘數（多選時避免把整列擠爆）
   const tagLabel = tagIds.length > 0
@@ -176,6 +183,21 @@ export default function SearchPanel({ txns, categories, accounts, lookups, hidde
           <FilterRow label="分類" value={selectedCat?.name} onClick={() => setCatOpen(true)} onClear={categoryId ? () => setCategoryId(null) : null} />
           <FilterRow label="帳戶" value={selectedAcc?.name} onClick={() => setAccOpen(true)} onClear={accountId ? () => setAccountId(null) : null} />
         </div>
+
+        {/* 商家只能從報表帶進來，這裡提供清除；自己找商家用上方關鍵字 */}
+        {merchant && (
+          <div className="flex items-center gap-2 h-9 pl-3 bg-surface-alt rounded-btn">
+            <span className="text-[13px] text-text-secondary flex-none">商家</span>
+            <span className="flex-1 min-w-0 truncate text-right text-[13px] font-medium">{merchant}</span>
+            <button
+              onClick={() => setMerchant(null)}
+              aria-label="清除商家條件"
+              className="flex-none w-9 h-9 text-text-tertiary"
+            >
+              <FontAwesomeIcon icon={faXmark} className="text-xs" />
+            </button>
+          </div>
+        )}
 
         {/* 標籤：跨月專案的主要入口，可多選（任一命中）。合計只算掛標籤的拆帳列 */}
         <FilterRow

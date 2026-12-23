@@ -16,7 +16,7 @@
 
 ## 3.2 Category 分類
 
-`id` / `kind` enum(`expense` `income`)（**支出/收入兩套分開**） / `parentId` ref→Category?（null=母分類、有值=子分類，**只兩層**） / `name` / `icon`(FA6 名稱，子分類可為 null＝沿用母分類圖示) / `color`(hex，來自色盤 `CATEGORY_COLORS`，null=中性色) / `sortOrder` / `isSystem` bool(內建來自 MOZE 分類樹 / 自訂) / `isArchived` / `createdAt` / `updatedAt`。
+`id` / `kind` enum(`expense` `income`)（**支出/收入兩套分開**） / `parentId` ref→Category?（null=母分類、有值=子分類，**只兩層**） / `name` / `icon`(FA6 名稱，子分類可為 null＝沿用母分類圖示) / `color`(hex，來自色盤 `CATEGORY_COLORS`，null=中性色) / `sortOrder` / `isSystem` bool(內建來自 MOZE 分類樹 / 自訂) / `isArchived` / `monthlyBudget?` int(每月預算，只設在支出大分類，null=不設) / `createdAt` / `updatedAt`。
 
 > 內建分類樹採 **MOZE 結構**，初始化時種入。**分類管理**（docs/09 後續調整）：設定頁「分類管理」可新增/編輯/刪除/排序大小分類、選 `icon`（`CATEGORY_ICON_NAMES` 約 60 個 FA6）與 `color`。刪除走 `deleteCategoryReassign`（母分類連同子分類刪、引用的拆帳列 `categoryId` 與轉帳 `feeCategoryId` 改歸「未分類」）；系統退路分類（`未分類`／`金融手續費`）不可刪。`color` 套用於分類選擇器、帳本明細列 icon 底色與報表圓餅/排行。排序用上下箭頭與相鄰項交換 `sortOrder`（`setSortOrders`）。
 
@@ -123,7 +123,7 @@
 - **Template 範本**(docs/09 批次 2，已實作)：`id` / `name` / `payload`(交易欄位子集，見下) / `sortOrder`(建立時間序 `Date.now()`) / `createdAt` / `updatedAt`。
   - `payload` = 可還原表單的欄位子集，**不含** id／日期／戳記：`type`；expense/income 帶 `accountId?` + `splits:[{categoryId, amount}]`；transfer 帶 `fromAccountId?`/`toAccountId?`/`fee`；receivable/payable 帶 `accountId?`/`counterpartyId?`/`amount`；共同 `note?`。
   - 建立入口在 TransactionForm「存為範本」（股票／分期／週期／含代墊拆帳不可存）；套用時日期一律今天、金額空值不預填（`stateFromTemplate`）。`shortcut` 欄位取消（未實作）。
-- **Budget 預算**(暫不實作)：`id` / `scope`(overall/category/project) / `period` / `amount`。
+- **Budget 預算**：不另開 entity。分類月預算存在 Category.`monthlyBudget`（2026-12-23 實作，計算見 `src/lib/budget.js`）；總預算與專案預算未做。
 - **Settings 偏好**(單一文件)：`theme` / `defaultAccountId`(主帳戶) / `hideAmountsDefault` / `autoBackup` bool / `lastBackupAt` / `driveFileId` / `lastPriceSyncAt`(上次股價同步時間) / `invoiceSeenAt`(最後一次看過發票分頁的時間，ISO；導覽列新發票紅點的已讀基準，判定見 `src/lib/unseenInvoices.js`) / 通知設定…（GAS proxy 網址不在此存放，見 `00-overview.md`「環境／機密值」）
 
 ## 3.13 NetWorthSnapshot 淨資產每日快照（docs/09 批次 1/6a）

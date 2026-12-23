@@ -233,6 +233,14 @@ export async function updateCategory(id, patch) {
   await patchDoc('categories', id, patch)
 }
 
+// 分類月預算，一次存多個。list：[{ id, monthlyBudget }]，null 為取消
+export async function setCategoryBudgets(list) {
+  const batch = writeBatch(firestore)
+  const ts = now()
+  for (const { id, monthlyBudget } of list) batch.update(ref('categories', id), { monthlyBudget, updatedAt: ts })
+  await batch.commit()
+}
+
 // 刪除分類（docs/09 後續調整，拍板：把它的交易改歸未分類再刪）。
 // 母分類連同子分類一起刪；引用到的拆帳列 categoryId、轉帳 feeCategoryId 一律改指「未分類」。
 export async function deleteCategoryReassign(category) {
@@ -626,6 +634,22 @@ export async function upsertNetWorthSnapshot({ date, total, holdingsValue }) {
   await setDoc(ref('netWorthSnapshots', date), stripUndefined({
     id: date, date, total, holdingsValue, createdAt: now(),
   }))
+}
+
+// ── 備份還原 ─────────────────────────────────────────────────
+// ops 由 lib/restore.js 的 buildRestoreOps 產生；data 為 null 代表刪除（復原還原時用）。
+// 離線時 commit 要連線後才完成，所以各批同時送出，不可逐批等待，否則後面幾批不會排進佇列
+export async function applyRestoreOps(ops) {
+  const commits = []
+  for (let i = 0; i < ops.length; i += 450) {
+    const batch = writeBatch(firestore)
+    for (const op of ops.slice(i, i + 450)) {
+      if (op.data) batch.set(ref(op.col, op.id), stripUndefined(op.data))
+      else batch.delete(ref(op.col, op.id))
+    }
+    commits.push(batch.commit())
+  }
+  await Promise.all(commits)
 }
 
 // ── Settings（單例，docId＝SETTINGS_ID）──────────────────────────

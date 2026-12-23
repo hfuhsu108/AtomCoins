@@ -13,6 +13,6 @@
 | **6B** | 發票爬蟲（repo 外本機 Python＋firebase-admin，每日自動抓載具發票；見 `07 §6B`） | Invoice |
 | **6C** | 發票載具匣 UI（歸帳/略過/手動新增、歸帳拆帳）＋ 範本（見 `07 §6C`） | Invoice、Template |
 | **7** | 備份匯出（CSV/JSON）、PWA 安裝/捷徑、主題、通知（原 Google Drive 同步已由 6A Firestore 取代） | Settings 擴充 |
-| 保留 | 預算 | Budget |
+| 後續 | 分類月預算、從 JSON 備份還原（2026-12-23） | Category.`monthlyBudget` |
 
 **關鍵相依**：股票(階段3)依賴入帳日引擎(階段2)；信用卡與股票共用同一套 `postingDate` 引擎，務必先建立。代墊/AA 的 `linkGroupId` 在階段1 即會用到（見 `06-open-questions.md`）。

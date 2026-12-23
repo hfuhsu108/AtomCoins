@@ -1,5 +1,4 @@
-// 備份匯出（階段 7）：JSON 全量＋CSV 交易明細。只匯出、不做還原——
-// Firestore 本身即雲端源，匯出目的是資料自主權與離線留存。
+// 備份匯出（階段 7）：JSON 全量＋CSV 交易明細。JSON 可還原（比對與寫入內容見 restore.js）。
 import { COLLECTIONS } from '../db/DataProvider'
 import { adjustDeltas } from './engine'
 

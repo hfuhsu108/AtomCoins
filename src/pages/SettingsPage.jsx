@@ -32,6 +32,7 @@ import EmptyState from '../components/EmptyState'
 import RecurringManager from '../components/settings/RecurringManager'
 import TemplateManager from '../components/settings/TemplateManager'
 import InvosSettings from '../components/settings/InvosSettings'
+import RestoreBackup from '../components/settings/RestoreBackup'
 
 // build 時間以 ISO（UTC）注入，顯示時轉本地時區
 function formatBuiltAt(iso) {
@@ -91,7 +92,7 @@ const MENU_GROUPS = [
     items: [
       { key: 'cloud', label: '帳號與雲端同步', sub: '登入、多裝置同步', icon: faCloud },
       { key: 'invos', label: '發票存摺', sub: '自動抓發票的金鑰、到期日、立即同步', icon: faReceipt },
-      { key: 'backup', label: '備份匯出', sub: 'JSON／CSV 下載', icon: faFileArrowDown },
+      { key: 'backup', label: '備份與還原', sub: '下載 JSON／CSV，從備份救回資料', icon: faFileArrowDown },
     ],
   },
 ]
@@ -574,7 +575,7 @@ export default function SettingsPage() {
 
       </>)}
 
-      {/* 備份匯出（階段 7）：只匯出、不做還原——Firestore 即雲端源 */}
+      {/* 備份匯出（階段 7）與從備份還原 */}
       {section === 'backup' && (<>
       <div className="bg-surface border border-line rounded-card shadow-card px-3.5 py-3">
         <div className="text-xs text-text-tertiary mb-2.5">
@@ -600,6 +601,7 @@ export default function SettingsPage() {
           JSON 為全部資料的完整備份；CSV 為交易明細（拆帳逐列展開），可用 Excel 開啟。
         </p>
       </div>
+      <RestoreBackup />
       </>)}
 
       {section === 'push' && <PushSettings />}

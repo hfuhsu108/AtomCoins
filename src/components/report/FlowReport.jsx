@@ -1,12 +1,16 @@
-import { useState, useMemo } from 'react'
+import { useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChevronLeft, faChevronRight, faArrowUp, faArrowDown, faMinus } from '@fortawesome/free-solid-svg-icons'
+import { faChevronLeft, faChevronRight, faChevronDown, faArrowUp, faArrowDown, faMinus } from '@fortawesome/free-solid-svg-icons'
 import { useCollection } from '../../db/DataProvider'
 import { categoryStatsRange, monthlyTrend, yearlySummary, dailyExpenseTotals } from '../../lib/engine'
 import { merchantStats } from '../../lib/merchant'
 import { formatAmount, formatNumber, MASK, MASK_SHORT } from '../../lib/format'
-import { monthLabel, monthPrefix, addMonth, daysInMonth, todayStr, parseDate } from '../../lib/date'
+import { monthPrefix, addMonth, daysInMonth, todayStr, parseDate } from '../../lib/date'
 import { getIcon } from '../../lib/icons'
+import useKeptState from '../../hooks/useKeptState'
+import MonthPicker from '../MonthPicker'
+import BudgetCard from './BudgetCard'
 import YearHeatmap from './YearHeatmap'
 
 // 圓餅／排名色盤（對應 index.css --color-chart-1..7）；超過 7 類時尾端收斂成「其他」用灰
@@ -17,6 +21,7 @@ const CHART_VARS = [
 ]
 const OTHER_COLOR = 'var(--color-text-tertiary)'
 const MAX_SLICES = 7 // 超過則取 top 6 + 其他，避免圓餅切片過碎、色盤用盡
+const OTHER_ID = '__other'
 
 const KIND_TABS = [
   { id: 'expense', label: '支出' },
@@ -30,10 +35,13 @@ export default function FlowReport({ hidden }) {
   const merchantAliases = useCollection('merchantAliases')
 
   const now = parseDate(todayStr())
-  const [view, setView] = useState('month') // 'month' | 'year'
-  const [viewMonth, setViewMonth] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 })
-  const [viewYear, setViewYear] = useState(now.getFullYear())
-  const [kind, setKind] = useState('expense')
+  // 點分類或商家會離開報表去看明細，返回時要停在原本的期間
+  const [view, setView] = useKeptState('flow.view', 'month') // 'month' | 'year'
+  const [viewMonth, setViewMonth] = useKeptState('flow.month', { year: now.getFullYear(), month: now.getMonth() + 1 })
+  const [viewYear, setViewYear] = useKeptState('flow.year', now.getFullYear())
+  const [kind, setKind] = useKeptState('flow.kind', 'expense')
+  const [othersOpen, setOthersOpen] = useKeptState('flow.others', false)
+  const navigate = useNavigate()
 
   const opt = { hidden }
   const isExpense = kind === 'expense'
@@ -58,6 +66,13 @@ export default function FlowReport({ hidden }) {
     () => categoryStatsRange(txns, categories, kind, range.from, range.to),
     [txns, categories, kind, range],
   )
+  // 看組成這個數字的交易：帶著同一段期間與條件開明細搜尋
+  const openTransactions = (filter, types) => {
+    navigate(`/transactions?${new URLSearchParams({ ...filter, types, from: range.from, to: range.to })}`)
+  }
+  // 分類支出含轉帳手續費，型別要一起帶，明細合計才會等於報表數字
+  const openCategory = (categoryId) => openTransactions({ categoryId }, isExpense ? 'expense,transfer' : 'income')
+
   // 趨勢：月視角近 6 月、年視角該年 1–12 月
   const trend = useMemo(
     () => (isYear ? monthlyTrend(txns, viewYear, 12, 12) : monthlyTrend(txns, viewMonth.year, viewMonth.month, 6)),
@@ -85,8 +100,10 @@ export default function FlowReport({ hidden }) {
     }
     const top = rows.slice(0, MAX_SLICES - 1).map((r, i) => ({ ...r, color: r.color ?? CHART_VARS[i] }))
     const restAmt = rows.slice(MAX_SLICES - 1).reduce((s, r) => s + r.amount, 0)
-    return [...top, { id: '__other', name: '其他', icon: 'ellipsis', amount: restAmt, color: OTHER_COLOR }]
+    return [...top, { id: OTHER_ID, name: '其他', icon: 'ellipsis', amount: restAmt, color: OTHER_COLOR }]
   }, [stats.rows])
+  // 「其他」展開後列出被併掉的分類，否則那幾類的交易點不到
+  const others = stats.rows.length > MAX_SLICES ? stats.rows.slice(MAX_SLICES - 1) : []
 
   const total = stats.total
   const maxAmt = slices.length ? slices[0].amount : 0
@@ -150,14 +167,16 @@ export default function FlowReport({ hidden }) {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5">
           <NavBtn
             icon={faChevronLeft}
             onClick={() => (isYear ? setViewYear((y) => y - 1) : setViewMonth((m) => addMonth(m, -1)))}
           />
-          <span className="text-[15px] font-semibold tabular-nums min-w-[92px] text-center">
-            {isYear ? `${viewYear} 年` : monthLabel(viewMonth.year, viewMonth.month)}
-          </span>
+          {isYear ? (
+            <span className="text-[15px] font-semibold tabular-nums min-w-[92px] text-center">{viewYear} 年</span>
+          ) : (
+            <MonthPicker value={viewMonth} onChange={setViewMonth} />
+          )}
           <NavBtn
             icon={faChevronRight}
             disabled={atCurrent}
@@ -197,6 +216,16 @@ export default function FlowReport({ hidden }) {
         </div>
       </div>
 
+      {!isYear && isExpense && (
+        <BudgetCard
+          ym={viewMonth}
+          statRows={stats.rows}
+          daysLeft={atCurrentMonth ? daysInMonth(viewMonth.year, viewMonth.month) - now.getDate() + 1 : null}
+          hidden={hidden}
+          onOpenCategory={openCategory}
+        />
+      )}
+
       {/* 分布 ＋ 趨勢（桌面雙欄） */}
       <div className="grid gap-3 lg:grid-cols-2">
         {/* 分類分布 */}
@@ -225,8 +254,27 @@ export default function FlowReport({ hidden }) {
               </div>
               <div className="mt-2">
                 {slices.map((s) => (
-                  <RankRow key={s.id} slice={s} total={total} maxAmt={maxAmt} opt={opt} />
+                  <RankRow
+                    key={s.id}
+                    slice={s}
+                    total={total}
+                    maxAmt={maxAmt}
+                    opt={opt}
+                    open={s.id === OTHER_ID ? othersOpen : undefined}
+                    onClick={() => (s.id === OTHER_ID ? setOthersOpen(!othersOpen) : openCategory(s.id))}
+                  />
                 ))}
+                {othersOpen &&
+                  others.map((r) => (
+                    <RankRow
+                      key={r.id}
+                      slice={{ ...r, color: r.color ?? OTHER_COLOR }}
+                      total={total}
+                      maxAmt={maxAmt}
+                      opt={opt}
+                      onClick={() => openCategory(r.id)}
+                    />
+                  ))}
               </div>
             </>
           )}
@@ -263,7 +311,14 @@ export default function FlowReport({ hidden }) {
           <div className="text-[15px] font-semibold mb-2">商家排行</div>
           <div>
             {merchantRows.map((m, i) => (
-              <MerchantRankRow key={m.merchant} rank={i + 1} row={m} maxAmt={merchantRows[0].amount} opt={opt} />
+              <MerchantRankRow
+                key={m.merchant}
+                rank={i + 1}
+                row={m}
+                maxAmt={merchantRows[0].amount}
+                opt={opt}
+                onClick={() => openTransactions({ merchant: m.merchant }, kind)}
+              />
             ))}
           </div>
         </div>
@@ -275,11 +330,11 @@ export default function FlowReport({ hidden }) {
   )
 }
 
-function MerchantRankRow({ rank, row, maxAmt, opt }) {
+function MerchantRankRow({ rank, row, maxAmt, opt, onClick }) {
   const hidden = opt?.hidden
   const barW = hidden ? 100 : maxAmt > 0 ? (row.amount / maxAmt) * 100 : 0
   return (
-    <div className="flex items-center gap-3 py-2.5 border-t border-line-light first:border-t-0">
+    <button onClick={onClick} className="flex items-center gap-3 w-full py-2.5 text-left border-t border-line-light first:border-t-0">
       <span className="w-6 flex-none text-[13px] font-semibold text-text-tertiary tabular-nums text-center">{rank}</span>
       <div className="flex-1 min-w-0">
         <div className="flex items-baseline justify-between gap-2">
@@ -296,7 +351,8 @@ function MerchantRankRow({ rank, row, maxAmt, opt }) {
           <span className="text-[11px] text-text-tertiary tabular-nums w-10 text-right">{row.count} 筆</span>
         </div>
       </div>
-    </div>
+      <FontAwesomeIcon icon={faChevronRight} className="flex-none text-text-tertiary text-[10px]" />
+    </button>
   )
 }
 
@@ -341,13 +397,14 @@ function Stat({ label, value }) {
   )
 }
 
-function RankRow({ slice, total, maxAmt, opt }) {
+// open：只有「其他」列會給（展開狀態），一般分類為 undefined，箭頭朝右代表會換頁
+function RankRow({ slice, total, maxAmt, opt, open, onClick }) {
   const hidden = opt?.hidden
   const pct = total > 0 ? (slice.amount / total) * 100 : 0
   // 隱藏金額時長條等寬淡色、百分比遮掉，不洩漏比例
   const barW = hidden ? 100 : maxAmt > 0 ? (slice.amount / maxAmt) * 100 : 0
   return (
-    <div className="flex items-center gap-3 py-2.5 border-t border-line-light first:border-t-0">
+    <button onClick={onClick} className="flex items-center gap-3 w-full py-2.5 text-left border-t border-line-light first:border-t-0">
       <span
         className="w-9 h-9 flex-none rounded-btn flex items-center justify-center text-[15px]"
         style={{ background: `color-mix(in srgb, ${slice.color} 12%, transparent)`, color: slice.color }}
@@ -366,7 +423,8 @@ function RankRow({ slice, total, maxAmt, opt }) {
           <span className="text-[11px] text-text-tertiary tabular-nums w-8 text-right">{hidden ? MASK_SHORT : `${pct.toFixed(0)}%`}</span>
         </div>
       </div>
-    </div>
+      <FontAwesomeIcon icon={open ? faChevronDown : faChevronRight} className="flex-none w-2.5 text-text-tertiary text-[10px]" />
+    </button>
   )
 }
 

@@ -8,7 +8,9 @@ import useKeptState, { dropKeptState } from '../hooks/useKeptState'
 import useUnseenInvoices from '../hooks/useUnseenInvoices'
 import { monthlySummary, adjustDeltas } from '../lib/engine'
 import { formatAmount, formatSigned } from '../lib/format'
-import { todayStr, parseDate, monthLabel, monthPrefix, addMonth, formatMd, weekday } from '../lib/date'
+import { todayStr, parseDate, monthPrefix, addMonth, formatMd, weekday } from '../lib/date'
+import { resolveMerchant } from '../lib/merchant'
+import MonthPicker from '../components/MonthPicker'
 import { useHiddenAmount, EyeButton } from '../components/HiddenAmountProvider'
 import EmptyState from '../components/EmptyState'
 import TransactionRow from '../components/transaction/TransactionRow'
@@ -25,6 +27,9 @@ const TABS = [
   { id: 'invoice', label: '發票載具' },
 ]
 
+// 會讓本頁一打開就進入搜尋的網址參數
+const SEARCH_PARAMS = ['accountId', 'categoryId', 'merchant']
+
 export default function TransactionsPage() {
   const navigate = useNavigate()
   const accounts = useCollection('accounts')
@@ -34,6 +39,8 @@ export default function TransactionsPage() {
   const categories = useCollection('categories')
   const counterparties = useCollection('counterparties')
   const tags = useCollection('tags')
+  const invoices = useCollection('invoices')
+  const merchantAliases = useCollection('merchantAliases')
   // 「發票載具」分頁的新發票紅點；打開發票分頁即由 InvoicePanel 標為已讀
   const hasUnseenInvoices = useUnseenInvoices().length > 0
 
@@ -46,8 +53,17 @@ export default function TransactionsPage() {
   const { hidden, opt } = useHiddenAmount()
   // 首頁點帳戶會帶 ?accountId= 進來。同一個參數兩種語義，靠 tab 分流：
   // 現金／銀行（ledger）＝開搜尋面板並預填帳戶；證券（stock）＝篩該證券帳戶的持股與交易。
-  const [initialAccountId] = useState(searchParams.get('accountId'))
-  const [searching, setSearching] = useKeptState('searching', !!initialAccountId && initialTab === 'ledger')
+  // 報表點分類或商家會帶 categoryId／merchant＋types＋from＋to，同樣開搜尋面板並預填。
+  const [initialSearch] = useState(() => ({
+    accountId: searchParams.get('accountId'),
+    categoryId: searchParams.get('categoryId'),
+    merchant: searchParams.get('merchant'),
+    types: searchParams.get('types')?.split(',') ?? [],
+    dateFrom: searchParams.get('from') ?? '',
+    dateTo: searchParams.get('to') ?? '',
+  }))
+  const hasSearchParam = SEARCH_PARAMS.some((k) => searchParams.has(k))
+  const [searching, setSearching] = useKeptState('searching', hasSearchParam && initialTab === 'ledger')
   const [stockAccountId, setStockAccountId] = useState(
     initialTab === 'stock' ? searchParams.get('accountId') : null,
   )
@@ -68,7 +84,7 @@ export default function TransactionsPage() {
     dropKeptState('search.')
     setSearching(false)
     setKeyword('')
-    if (searchParams.get('accountId')) {
+    if (hasSearchParam) {
       setSearchParams(tab === 'ledger' ? {} : { tab }, { replace: true })
     }
   }
@@ -99,9 +115,12 @@ export default function TransactionsPage() {
     for (const a of accounts) acc[a.id] = a
     for (const c of counterparties) cp[c.id] = c
     for (const t of tags) tag[t.id] = t
+    // 與報表商家排行（merchantStats）同一口徑：沒寫商家就取歸帳發票的，再套別名
+    const invoiceMerchant = new Map(invoices.map((i) => [i.id, i.merchant]))
+    const merchantOf = (tx) => resolveMerchant(tx.merchant ?? invoiceMerchant.get(tx.invoiceId), merchantAliases)
     // 一次算完所有餘額調整的現值差額，逐列各算一次會是 O(n²)
-    return { cat, acc, cp, tag, adjustDelta: adjustDeltas(accounts, txns, stockTxns) }
-  }, [categories, accounts, counterparties, tags, txns, stockTxns])
+    return { cat, acc, cp, tag, merchantOf, adjustDelta: adjustDeltas(accounts, txns, stockTxns) }
+  }, [categories, accounts, counterparties, tags, invoices, merchantAliases, txns, stockTxns])
 
   const prefix = monthPrefix(ym.year, ym.month)
   const monthTxns = txns.filter((t) => t.tradeDate?.startsWith(prefix))
@@ -156,7 +175,7 @@ export default function TransactionsPage() {
           accounts={accounts}
           lookups={lookups}
           hidden={hidden}
-          initialAccountId={initialAccountId}
+          initial={hasSearchParam ? initialSearch : undefined}
           onClose={closeSearch}
           onRowClick={setPreviewTx}
           rowActions={rowActions}
@@ -213,7 +232,7 @@ export default function TransactionsPage() {
               >
                 <FontAwesomeIcon icon={faChevronLeft} className="text-xs" />
               </button>
-              <span className="text-[15px] font-semibold">{monthLabel(ym.year, ym.month)}</span>
+              <MonthPicker value={ym} onChange={setYm} />
               <button
                 onClick={() => setYm((p) => addMonth(p, 1))}
                 disabled={atCurrentMonth}
