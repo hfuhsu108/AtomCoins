@@ -22,6 +22,19 @@ function resolveAppVersion() {
   return sha ? `v${pkg.version} (${sha})` : `v${pkg.version}`
 }
 
+// 字型套件預設 swap：先用系統字型、載好再換，開啟時看得到字在跳。
+// optional 則是來不及就整次都用系統字型，畫面出來後不再換字
+function fontDisplayOptional() {
+  return {
+    name: 'font-display-optional',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.includes('@fontsource-variable/')) return null
+      return { code: code.replaceAll('font-display: swap', 'font-display: optional'), map: null }
+    },
+  }
+}
+
 export default defineConfig({
   base: '/AtomCoins/',
   // 編譯期注入版本資訊（dev 與 build 皆生效），由設定頁顯示
@@ -30,6 +43,7 @@ export default defineConfig({
     __APP_BUILT_AT__: JSON.stringify(new Date().toISOString()),
   },
   plugins: [
+    fontDisplayOptional(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -44,6 +58,14 @@ export default defineConfig({
         // 在 SW 初始腳本執行後呼叫違反規範（InvalidStateError），且 Chrome 判定可安裝性時
         // 看不到 fetch handler，PWA 會退化成「加入主畫面」捷徑（2026-07-24 真機事故）。
         inlineWorkboxRuntime: true,
+        // 字型切成約百個小檔（共 8 MB 以上），只快取實際用到的，不放進安裝時的預先下載
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('.woff2'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'fonts', expiration: { maxEntries: 200 } },
+          },
+        ],
       },
       manifest: {
         name: '原子記帳 AtomCoins',

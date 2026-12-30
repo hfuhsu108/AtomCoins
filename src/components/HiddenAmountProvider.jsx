@@ -14,7 +14,8 @@ const HiddenAmountContext = createContext({
 
 export function HiddenAmountProvider({ children }) {
   const settings = useSettings()
-  const [hidden, setHidden] = useState(false)
+  // 開機快照已帶設定時第一個畫面就要遮好，不能等 effect（金額會先露出一瞬間）
+  const [hidden, setHidden] = useState(() => !!settings?.hideAmountsDefault)
   // 只在 settings 首次載入時吃一次偏好值，之後單向寫出。
   // 若持續跟著 settings 走，自己寫進 Firestore 的值會由 onSnapshot 回彈，
   // 把剛切換的狀態打回去（切一下又跳回原狀）。

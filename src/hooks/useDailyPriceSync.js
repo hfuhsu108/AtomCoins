@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useCollection, useSettings } from '../db/DataProvider'
+import { useCollection, useSettings, useSynced } from '../db/DataProvider'
 import { computeHoldings } from '../lib/stock'
 import { syncStockPrices, GAS_STOCK_PROXY_URL } from '../lib/priceSync'
 import { todayStr } from '../lib/date'
@@ -10,10 +10,12 @@ export default function useDailyPriceSync() {
   const settings = useSettings()
   const stockTxns = useCollection('stockTransactions')
   const prices = useCollection('stockPrices')
+  // 開機快照可能是舊的：等雲端確認過再判斷，免得別台已同步過又抓一次
+  const ready = useSynced(['settings', 'stockTransactions'])
   const ran = useRef(false)
 
   useEffect(() => {
-    if (ran.current || !settings) return
+    if (ran.current || !settings || !ready) return
     // lastPriceSyncAt 存 ISO（UTC）；以「本地日」比對才不會在午夜前後誤判當日是否已同步
     const lastDay = settings.lastPriceSyncAt ? todayStr(new Date(settings.lastPriceSyncAt)) : null
     if (lastDay === todayStr()) return
@@ -24,5 +26,5 @@ export default function useDailyPriceSync() {
 
     ran.current = true // 先鎖再打，避免 settings 更新導致的重入
     syncStockPrices({ proxyUrl: GAS_STOCK_PROXY_URL, symbols }).catch(() => {})
-  }, [settings, stockTxns, prices])
+  }, [settings, stockTxns, prices, ready])
 }

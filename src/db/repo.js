@@ -5,7 +5,7 @@ import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc,
   query, where, getDocs, writeBatch,
 } from 'firebase/firestore'
-import { firestore, auth } from '../lib/firebase'
+import { firestore, currentUid } from '../lib/firebase'
 import { newId } from '../lib/id'
 import { advanceDate } from '../lib/date'
 import { planAccountDelete } from '../lib/accountDelete'
@@ -28,9 +28,9 @@ function stripUndefined(value) {
 
 // 未登入時直接 throw（fail loud）：呼叫端不該在未登入狀態寫資料
 function uid() {
-  const u = auth.currentUser
-  if (!u) throw new Error('Firestore 寫入需要登入')
-  return u.uid
+  const id = currentUid()
+  if (!id) throw new Error('Firestore 寫入需要登入')
+  return id
 }
 
 const col = (name) => collection(firestore, 'users', uid(), name)
