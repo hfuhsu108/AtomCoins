@@ -1,6 +1,6 @@
-# AtomCoins 介面設計 Brief（給 Claude Design）
+# AtomCoins 介面設計 Brief（給 Artifact Design）
 
-> **怎麼用**：整份貼給 Claude Design 當輸入即可——本檔刻意寫成自我包含，不依賴其他 docs。
+> **怎麼用**：另開 session 用 Artifact Design 出稿，把整份貼進去當輸入即可——本檔刻意寫成自我包含，不依賴其他 docs。
 > **產出目標**：5 個主畫面 ＋ 關鍵 modal 的 **HTML + Tailwind CSS** 高擬真 mockup，mobile-first，並給出桌面 RWD 版型。圖示用 **Font Awesome 6**、字體 **Noto Sans TC**。
 > **回填**：設計定稿後，把採用的 design tokens 與元件結構回寫進 repo，作為實作（React + Tailwind + Dexie）的依據。
 

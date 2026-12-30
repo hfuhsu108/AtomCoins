@@ -46,7 +46,7 @@
 
 - 分階段開發（見 `docs/05-roadmap.md`），目前進度見下方「現況」。
 - **關鍵相依**：信用卡與股票共用同一套 `postingDate` 入帳日引擎（核心觀念 1），Web Push 卡費提醒也共用 `statementPeriods`；改引擎時三者一起驗。代墊／AA 以 `linkGroupId` 成組。
-- 外觀（HTML/CSS 風格）由 Claude Design 另行產出；`docs/04-ui.md` 是結構與內容規格，供與設計稿對齊。
+- 外觀（HTML/CSS 風格）由 Artifact Design 另行產出；`docs/04-ui.md` 是結構與內容規格，供與設計稿對齊。
 
 ## 文件地圖
 
@@ -60,7 +60,7 @@
 | [docs/05-roadmap.md](docs/05-roadmap.md) | 分階段開發路線（0–7 ＋ 保留） |
 | [docs/06-open-questions.md](docs/06-open-questions.md) | 待決事項／注意（linkGroupId、配息、預算等） |
 | [docs/07-firebase-migration.md](docs/07-firebase-migration.md) | **Firebase 遷移計畫（Dexie→Firestore）＋發票爬蟲**：架構決策、金鑰邊界、階段 M0–M3／6B／6C 與各階段開場 prompt |
-| [docs/design-brief.md](docs/design-brief.md) | **給 Claude Design 的介面設計 brief**（design tokens、元件、狀態、寫實範例資料；自我包含可整份貼上） |
+| [docs/design-brief.md](docs/design-brief.md) | **給 Artifact Design 出稿用的介面設計 brief**（design tokens、元件、狀態、寫實範例資料；自我包含可整份貼上） |
 | [docs/08-fix-plan.md](docs/08-fix-plan.md) | **2026-07-06 健檢修復計畫**：7 個批次（資料一致性／錯誤處理／拆帳顯示展開／防呆／UX／確認框／打磨）＋進度追蹤表＋各批次自包含開場 prompt |
 | [docs/09-features-plan.md](docs/09-features-plan.md) | **2026-07-20 功能擴充計畫**（MOZE 比對後選定）：7 個批次（搜尋篩選＋快照先行／範本／商家別名／年報表／日曆＋熱力圖／淨資產趨勢／Web Push 推播）＋進度表＋各批次自包含開場 prompt |
 | [docs/11-invos-sync-plan.md](docs/11-invos-sync-plan.md) | **2026-12-19 發票存摺同步**（取代本機爬蟲）：定案、檔案位置、注意事項、上線進度 |
