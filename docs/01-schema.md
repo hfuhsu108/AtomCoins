@@ -122,7 +122,7 @@
 - **CreditCardStatement 信用卡帳單**(階段2)：`id` / `accountId` / `periodStart` / `periodEnd` / `statementDate` / `dueDate` / `totalAmount` / `isPaid` / `paymentTransactionId?`。可由區間交易動態算或存結算快照。
 - **Template 範本**(docs/09 批次 2，已實作)：`id` / `name` / `payload`(交易欄位子集，見下) / `sortOrder`(建立時間序 `Date.now()`) / `createdAt` / `updatedAt`。
   - `payload` = 可還原表單的欄位子集，**不含** id／日期／戳記：`type`；expense/income 帶 `accountId?` + `splits:[{categoryId, amount}]`；transfer 帶 `fromAccountId?`/`toAccountId?`/`fee`；receivable/payable 帶 `accountId?`/`counterpartyId?`/`amount`；共同 `note?`。
-  - 建立入口在 TransactionForm「存為範本」（股票／分期／週期／含代墊拆帳不可存）；套用時日期一律今天、金額空值不預填（`stateFromTemplate`）。`shortcut` 欄位取消（未實作）。
+  - 建立入口在 TransactionForm「存為範本」（股票／分期／週期／含代墊拆帳不可存）；套用時沿用表單上的日期（新表單預設今天，從日曆補登則為選定日；2026-12-30 改）、金額空值不預填（`stateFromTemplate`）；蓋掉已填內容時可復原。`shortcut` 欄位取消（未實作）。
 - **Budget 預算**：不另開 entity。分類月預算存在 Category.`monthlyBudget`（2026-12-23 實作，計算見 `src/lib/budget.js`）；總預算與專案預算未做。
 - **Settings 偏好**(單一文件)：`theme` / `defaultAccountId`(主帳戶) / `hideAmountsDefault` / `autoBackup` bool / `lastBackupAt` / `driveFileId` / `lastPriceSyncAt`(上次股價同步時間) / `invoiceSeenAt`(最後一次看過發票分頁的時間，ISO；導覽列新發票紅點的已讀基準，判定見 `src/lib/unseenInvoices.js`) / 通知設定…（GAS proxy 網址不在此存放，見 `00-overview.md`「環境／機密值」）
 

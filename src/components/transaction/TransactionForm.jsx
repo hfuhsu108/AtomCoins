@@ -153,7 +153,7 @@ function stateFromInvoice(invoice, aliases, suggestion = null) {
   }
 }
 
-// 從範本重建表單狀態（docs/09 批次 2）：日期一律今天、不帶對帳；金額空值代表不預填。
+// 從範本重建表單狀態（docs/09 批次 2）：日期預設今天（套用時由 applyTemplate 換成表單上的日期）、不帶對帳；金額空值代表不預填。
 // payload 為交易欄位子集（type／帳戶／splits／amount／fee／note／counterpartyId），寫法仿 stateFromTx。
 function stateFromTemplate(template) {
   const p = template.payload ?? {}
@@ -561,7 +561,8 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
       setState((s) => {
         const splits = s.splits.slice()
         splits[p.target] = { ...splits[p.target], categoryId: id }
-        return { ...s, splits }
+        // 數字鍵要跟著改到剛選好的這一列，否則接著輸入的金額會落到別列
+        return { ...s, splits, activeSplit: p.target }
       })
     } else if (p.kind === 'account') {
       // 分期只對信用卡成立：換成其他帳戶時開關會被鎖住，不在這裡清掉就再也關不掉
@@ -581,7 +582,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
         setState((s) => {
           const splits = s.splits.slice()
           splits[p.target] = { ...splits[p.target], advanceCounterpartyId: id }
-          return { ...s, splits }
+          return { ...s, splits, activeSplit: p.target }
         })
       }
     }
@@ -1019,7 +1020,16 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
   const showTemplateChips = !initialTx && !initialInvoice && !payloadOnly && !fireRule && !isStock && templates.length > 0
   const applyTemplate = (t) => {
     setEditingFee(false)
-    setState(stateFromTemplate(t))
+    // 範本不含日期：沿用表單上的日期，從日曆補登時才不會被改成今天
+    setState({ ...stateFromTemplate(t), tradeDate: state.tradeDate })
+    // 只有真的蓋掉填過的內容才提示；日期會保留，不算
+    if (formChanged(state, baseline.state, ['type', 'tradeDate'])) {
+      const before = state
+      setSavedFlash({ text: `已改用範本「${t.name}」`, undo: async () => setState(before) })
+    } else {
+      // 上一筆的「復原」是刪掉那筆交易，留著會被誤認成復原套範本
+      setSavedFlash(null)
+    }
   }
 
   // 存為範本可用性：股票／分期／週期／代墊（雙向）不可存；且需有實質內容
@@ -1258,7 +1268,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
                   {accountObj?.name ?? '選擇帳戶'}
                 </button>
               )}
-              {/* 範本不記日期（套用時一律當天），故不顯示這一格 */}
+              {/* 範本不記日期（套用時沿用表單上的日期），故不顯示這一格 */}
               {!templateMode && (
                 <label className={`${chipBase} relative cursor-pointer`}>
                   <FontAwesomeIcon icon={faCalendarDays} className="text-text-secondary text-xs" />

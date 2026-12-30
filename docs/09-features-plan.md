@@ -76,7 +76,7 @@
 
 - **Template entity**（docs/01 §3.12 已預留）：`{ id, name, payload, sortOrder, createdAt, updatedAt }`。`payload`＝可還原表單的交易欄位子集（type、accountId／fromAccountId／toAccountId、splits `[{categoryId, amount}]`、amount、fee、note、merchant、counterpartyId），**不含** id／日期／戳記。`sortOrder` 用建立時間序即可，不做拖曳。
 - **建立入口**：TransactionForm 進階區加「存為範本」按鈕 → 彈輸入名稱（沿用 Sheet 慣例）→ 以目前表單狀態組 payload 存入。**限制**：股票、分期、週期、含代墊拆帳（advanceCounterpartyId 有值）的表單不可存範本，按鈕 disabled＋說明文字。
-- **套用入口**：記帳頁（AddTransactionPage）在類型列下方顯示範本 chips 橫向捲動列（有範本才顯示）；點擊 → 以 payload 重建表單 state（新函式 `stateFromTemplate(template)`，寫法仿 `stateFromTx`：日期一律今天、金額空值代表不預填）。已進入編輯（initialTx）或歸帳（initialInvoice）模式不顯示。
+- **套用入口**：記帳頁（AddTransactionPage）在類型列下方顯示範本 chips 橫向捲動列（有範本才顯示）；點擊 → 以 payload 重建表單 state（新函式 `stateFromTemplate(template)`，寫法仿 `stateFromTx`：日期一律今天、金額空值代表不預填；**2026-12-30 起日期改為沿用表單上的日期**，見 `01-schema.md §3.12`）。已進入編輯（initialTx）或歸帳（initialInvoice）模式不顯示。
 - **payload 剝殼邏輯**沿用 `src/lib/recurring.js` 的 `occurrenceFromRule` 同款做法（剝 id／createdAt／updatedAt）。
 - **管理**：SettingsPage 加「範本」區塊：清單（名稱＋摘要）、改名、刪除（刪除走 `useConfirm`）。
 - **repo.js**：`createTemplate` / `updateTemplate` / `deleteTemplate`；`COLLECTIONS` 加 `'templates'`。
