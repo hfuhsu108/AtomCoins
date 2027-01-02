@@ -488,7 +488,9 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
   }
   const removeSplit = (idx) => {
     const removed = state.splits[idx]
-    if (removed && state.splits.length > 1 && (removed.expr || removed.categoryId || removed.advanceCounterpartyId)) {
+    // 剛存的那筆還能復原時不換掉提示：那是撤回已入帳交易的機會，比找回一列還沒存的拆帳重要
+    const canUndoSaved = savedFlash?.saved && savedFlash.undo
+    if (!canUndoSaved && removed && state.splits.length > 1 && (removed.expr || removed.categoryId || removed.advanceCounterpartyId)) {
       setSavedFlash({
         text: '已刪除一列拆帳',
         // 只把那一列放回去，不還原整張表單：這幾秒內改過的其他欄位要留著
@@ -820,7 +822,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
     dropDraft()
     if (again) {
       resetForAnother()
-      setSavedFlash({ text, undo })
+      setSavedFlash({ text, undo, saved: true })
     } else {
       notify(text, undo)
       onSaved?.()
@@ -1586,7 +1588,13 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
       </div>
 
       {/* number pad — stock mode 不需要 */}
-      {!isStock && <NumberPad onPress={onPress} onSave={() => save()} saveDisabled={saveDisabled} />}
+      {!isStock && (
+        <NumberPad
+          onPress={onPress}
+          onSave={initialTx || payloadOnly ? undefined : () => save()}
+          saveDisabled={saveDisabled}
+        />
+      )}
 
       {/* pickers */}
       <CategoryPicker

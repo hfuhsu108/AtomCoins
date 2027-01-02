@@ -64,9 +64,8 @@ export default function TransactionsPage() {
   }))
   const hasSearchParam = SEARCH_PARAMS.some((k) => searchParams.has(k))
   const [searching, setSearching] = useKeptState('searching', hasSearchParam && initialTab === 'ledger')
-  const [stockAccountId, setStockAccountId] = useState(
-    initialTab === 'stock' ? searchParams.get('accountId') : null,
-  )
+  // 直接看網址、不另存一份：本頁開著時網址換成別的證券帳戶，篩選才會跟著換
+  const stockAccountId = initialTab === 'stock' ? searchParams.get('accountId') : null
   // 股票／發票分頁的關鍵字（帳本另有多條件的 SearchPanel）
   const [keyword, setKeyword] = useKeptState('keyword', '')
 
@@ -78,7 +77,6 @@ export default function TransactionsPage() {
       setTab(initialTab)
       setSearching(false)
       setKeyword('')
-      setStockAccountId(null)
     }
   }
 
@@ -88,22 +86,17 @@ export default function TransactionsPage() {
     // 換分頁就結束搜尋：關鍵字是對「當時那份清單」下的，留著會讓新分頁看起來莫名奇妙全空
     setSearching(false)
     setKeyword('')
-    setStockAccountId(null)
     setSearchParams(id === 'ledger' ? {} : { tab: id }, { replace: true })
   }
-  // 關閉搜尋時一併清掉 URL 參數，否則本頁重掛時又會被帶回篩選狀態（但要保留 tab）
+  // 關閉帳本搜尋時一併清掉 URL 參數，否則本頁重掛時又會被帶回篩選狀態。
+  // 股票分頁的 accountId 是帳戶篩選，不是關鍵字搜尋帶來的，取消搜尋時要留著
   const closeSearch = () => {
     dropKeptState('search.')
     setSearching(false)
     setKeyword('')
-    if (hasSearchParam) {
-      setSearchParams(tab === 'ledger' ? {} : { tab }, { replace: true })
-    }
+    if (hasSearchParam && tab === 'ledger') setSearchParams({}, { replace: true })
   }
-  const clearStockAccount = () => {
-    setStockAccountId(null)
-    if (searchParams.get('accountId')) setSearchParams({ tab: 'stock' }, { replace: true })
-  }
+  const clearStockAccount = () => setSearchParams({ tab: 'stock' }, { replace: true })
   const [ledgerView, setLedgerView] = useKeptState('ledgerView', 'list') // list | calendar
   const [previewTx, setPreviewTx] = useState(null) // 單擊預覽中的交易
   const [adjustTx, setAdjustTx] = useState(null) // 編輯中的餘額調整

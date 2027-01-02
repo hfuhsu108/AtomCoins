@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck, faRotateLeft } from '@fortawesome/free-solid-svg-icons'
 import { settle } from '../hooks/useAsyncAction'
+import { loginExpired } from '../lib/firebase'
 
 export const NOTICE_MS = 6000
 
@@ -18,6 +19,10 @@ export function NoticeProvider({ children }) {
     setNotice({ text, undo })
     timer.current = setTimeout(() => setNotice(null), NOTICE_MS)
   }, [])
+
+  useEffect(() => {
+    if (loginExpired) show('登入已失效，剛記的帳可能沒存到')
+  }, [show])
 
   const handleUndo = async () => {
     const { undo } = notice

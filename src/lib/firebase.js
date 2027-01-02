@@ -37,13 +37,40 @@ export const auth = quickAuth
     })
   : getAuth(app)
 
+// 登入失效時 DataProvider 會重新整理頁面，提示只能留到重整後再顯示。
+// sessionStorage 被停用時會 throw；少一則提示不該讓 App 開不起來
+const EXPIRED_KEY = 'atomcoins-login-expired'
+function takeLoginExpired() {
+  try {
+    const expired = sessionStorage.getItem(EXPIRED_KEY) !== null
+    sessionStorage.removeItem(EXPIRED_KEY)
+    return expired
+  } catch (e) {
+    console.error('[firebase] 讀取登入失效記號失敗', e)
+    return false
+  }
+}
+function markLoginExpired() {
+  try {
+    sessionStorage.setItem(EXPIRED_KEY, '1')
+  } catch (e) {
+    console.error('[firebase] 寫入登入失效記號失敗', e)
+  }
+}
+
+// 這次開啟是不是「登入失效而重新整理」來的
+export const loginExpired = takeLoginExpired()
+
 let authSettled = false
-onAuthStateChanged(auth, () => {
+onAuthStateChanged(auth, (user) => {
+  // 上次登入過、這次第一個回報卻是未登入＝登入已失效；之後才變成未登入的是使用者自己登出
+  if (!authSettled && !user && quickAuth) markLoginExpired()
   authSettled = true
 })
 
 // 登入確認完成前先用上次的帳號：Firestore 會把讀寫排隊到確認完才執行，
 // 所以畫面一出來就能存檔，不會因為「還沒確認」而報錯。
+// 代價是登入其實已失效時，這段時間記的帳存不進去，靠上面的 loginExpired 告知使用者。
 export function currentUid() {
   return auth.currentUser?.uid ?? (authSettled ? null : rememberedUid())
 }
