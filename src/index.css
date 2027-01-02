@@ -16,13 +16,15 @@
 
   /* Text */
   --color-text-primary: #1B1F24;
-  --color-text-secondary: #6C7480;
-  --color-text-tertiary: #9AA1AC;
+  --color-text-secondary: #505863;
+  --color-text-tertiary: #656D78;
   --color-text-disabled: #CDD2D9;
   --color-text-quaternary: #C2C7CE;
 
   /* Semantic — 交易金額色 (CLAUDE.md 定義) */
-  --color-expense: #F08C00;
+  --color-expense: #AD5700;
+  /* 圖表的長條與色塊用亮橘；文字用它對比不足，才另設上面的深橘 */
+  --color-expense-fill: #F08C00;
   --color-income: #3B5BDB;
 
   /* Semantic — 統計/狀態色 */
@@ -30,7 +32,7 @@
   --color-success-bg: #EBFBEE;
   --color-error: #E03131;
   --color-error-bg: #FFF0F0;
-  /* warning 用深橘，與 expense(#F08C00) 區隔，避免撞色 (design-brief 定案) */
+  /* warning 用深橘，與 expense 區隔，避免撞色 (design-brief 定案) */
   --color-warning: #E8590C;
   --color-warning-text: #8A5800;
   --color-warning-bg: #FFF4E6;
@@ -54,7 +56,6 @@
 
   /* Shadows */
   --shadow-card: 0 1px 2px rgba(27, 31, 36, 0.04);
-  --shadow-fab: 0 8px 18px rgba(59, 91, 219, 0.42);
   --shadow-modal: 0 24px 70px rgba(17, 20, 24, 0.4);
   --shadow-sheet: 0 -10px 40px rgba(17, 20, 24, 0.18);
   --shadow-segment: 0 1px 3px rgba(27, 31, 36, 0.12);
@@ -85,13 +86,14 @@
   --color-line-light: #262C33;
 
   --color-text-primary: #E8EAED;
-  --color-text-secondary: #9AA3AE;
-  --color-text-tertiary: #6E7681;
+  --color-text-secondary: #A9B1BB;
+  --color-text-tertiary: #8A929D;
   --color-text-disabled: #4A525B;
   --color-text-quaternary: #545C66;
 
   /* 語意色調亮以維持深底對比；income 與 brand 分離（淺色下同值） */
   --color-expense: #FFA333;
+  --color-expense-fill: #FFA333;
   --color-income: #8CA3F8;
 
   --color-success: #51CF66;
@@ -115,7 +117,6 @@
   --color-chart-7: #F06595;
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-fab: 0 8px 18px rgba(92, 119, 230, 0.45);
   --shadow-modal: 0 24px 70px rgba(0, 0, 0, 0.65);
   --shadow-sheet: 0 -10px 40px rgba(0, 0, 0, 0.5);
   --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.45);

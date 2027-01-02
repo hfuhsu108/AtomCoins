@@ -4,6 +4,7 @@ import { faPlus, faPen, faBookmark, faTrashCan } from '@fortawesome/free-solid-s
 import { useCollection } from '../../db/DataProvider'
 import { updateTemplate, deleteTemplate } from '../../db/repo'
 import { useAsyncAction, settle } from '../../hooks/useAsyncAction'
+import useScrollLock from '../../hooks/useScrollLock'
 import { useConfirm } from '../ConfirmSheet'
 import { formatAmount } from '../../lib/format'
 import { useHiddenAmount } from '../HiddenAmountProvider'
@@ -41,6 +42,7 @@ export default function TemplateManager() {
   const accounts = useCollection('accounts')
   const counterparties = useCollection('counterparties')
   const [form, setForm] = useState(undefined) // undefined=關閉／null=新增／物件=編輯內容
+  useScrollLock(form !== undefined)
   const [renaming, setRenaming] = useState(null)
   const { run, error } = useAsyncAction()
   const { opt } = useHiddenAmount()

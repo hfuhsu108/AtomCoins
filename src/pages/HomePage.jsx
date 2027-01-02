@@ -142,6 +142,7 @@ export default function HomePage() {
           <EyeButton />
           <button
             onClick={() => setRemindersOpen(true)}
+            aria-label={notifyCount > 0 ? `通知，${notifyCount} 則` : '通知'}
             className="relative w-[38px] h-[38px] rounded-chip bg-surface border border-line text-text-secondary flex items-center justify-center"
           >
             <FontAwesomeIcon icon={faBell} />

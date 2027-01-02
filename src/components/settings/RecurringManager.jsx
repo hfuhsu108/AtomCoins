@@ -4,6 +4,7 @@ import { faPlus, faRepeat, faTrashCan, faPause, faPlay } from '@fortawesome/free
 import { useCollection } from '../../db/DataProvider'
 import { updateRecurringRule, deleteRecurringRule } from '../../db/repo'
 import { useAsyncAction, settle } from '../../hooks/useAsyncAction'
+import useScrollLock from '../../hooks/useScrollLock'
 import { useConfirm } from '../ConfirmSheet'
 import { formatMd, weekday } from '../../lib/date'
 import EmptyState from '../EmptyState'
@@ -28,6 +29,7 @@ function freqLabel(f, nextDate) {
 export default function RecurringManager() {
   const rules = useCollection('recurringRules')
   const [form, setForm] = useState(undefined) // undefined=關閉／null=新增／物件=編輯
+  useScrollLock(form !== undefined)
   const { run, error } = useAsyncAction()
   const { confirm, confirmElement } = useConfirm()
 

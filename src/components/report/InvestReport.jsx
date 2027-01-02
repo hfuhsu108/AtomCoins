@@ -79,11 +79,11 @@ export default function InvestReport({ hidden }) {
       <div className="flex items-center justify-between mb-3">
         <span className="text-[13px] text-text-secondary">年度已實現損益</span>
         <div className="flex items-center gap-3">
-          <NavBtn icon={faChevronLeft} onClick={() => setYear((y) => y - 1)} />
+          <NavBtn icon={faChevronLeft} label="前一年" onClick={() => setYear((y) => y - 1)} />
           <span className="text-[15px] font-semibold tabular-nums min-w-[72px] text-center">
             {year} 年
           </span>
-          <NavBtn icon={faChevronRight} disabled={atCurrentYear} onClick={() => setYear((y) => y + 1)} />
+          <NavBtn icon={faChevronRight} label="後一年" disabled={atCurrentYear} onClick={() => setYear((y) => y + 1)} />
         </div>
       </div>
 
@@ -183,12 +183,13 @@ export default function InvestReport({ hidden }) {
   )
 }
 
-function NavBtn({ icon, onClick, disabled }) {
+function NavBtn({ icon, label, onClick, disabled }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      className="w-7 h-7 rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center text-xs disabled:opacity-40"
+      aria-label={label}
+      className="w-10 h-10 rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center text-xs disabled:opacity-40"
     >
       <FontAwesomeIcon icon={icon} />
     </button>

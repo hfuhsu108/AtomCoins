@@ -47,11 +47,11 @@ export default function BottomNav() {
               <span>{tab.label}</span>
             </NavLink>
           ) : (
-            <div key="fab" className="flex-1 flex justify-center">
+            <div key="fab" className="flex-1 flex items-center justify-center">
               <button
                 onClick={() => navigate('/add')}
                 aria-label="記帳"
-                className="flex items-center justify-center w-14 h-14 -translate-y-4 rounded-full bg-brand shadow-fab"
+                className="flex items-center justify-center w-12 h-12 rounded-full bg-brand"
               >
                 <FontAwesomeIcon icon={faPlus} className="text-white text-xl" />
               </button>

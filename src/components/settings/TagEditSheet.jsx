@@ -105,6 +105,8 @@ export default function TagEditSheet({ open, tag = null, onClose }) {
               <button
                 key={c}
                 onClick={() => setColor(c)}
+                aria-label={`顏色 ${c}`}
+                aria-pressed={color === c}
                 style={{ background: c }}
                 className={`w-8 h-8 rounded-full flex items-center justify-center ${color === c ? 'ring-2 ring-offset-2 ring-offset-surface' : ''}`}
               >

@@ -67,6 +67,7 @@ export default function CounterpartyManager() {
             return (
               <div key={cp.id} className="flex items-center gap-2 px-3 py-2.5">
                 <ReorderBtns
+                  name={cp.name}
                   onUp={() => move(i, -1)}
                   onDown={() => move(i, 1)}
                   first={i === 0}
@@ -88,7 +89,8 @@ export default function CounterpartyManager() {
                 </div>
                 <button
                   onClick={() => setSheet(cp)}
-                  className="w-8 h-8 flex items-center justify-center text-text-secondary"
+                  aria-label={`編輯${cp.name}`}
+                  className="w-10 h-10 flex-none flex items-center justify-center text-text-secondary"
                 >
                   <FontAwesomeIcon icon={faPen} className="text-xs" />
                 </button>

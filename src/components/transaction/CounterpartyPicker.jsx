@@ -78,7 +78,8 @@ export default function CounterpartyPicker({ open, onClose, counterparties, valu
                   e.stopPropagation()
                   setEditing(cp)
                 }}
-                className="w-8 h-8 flex-none flex items-center justify-center text-text-tertiary"
+                aria-label={`編輯${cp.name}`}
+                className="w-10 h-10 flex-none flex items-center justify-center text-text-tertiary"
               >
                 <FontAwesomeIcon icon={faPen} className="text-xs" />
               </button>

@@ -258,7 +258,7 @@ export default function ReconcileSheet({ open, onClose, card, txns, period, paid
                       {bankOnly.length > 0 && (
                         <button
                           onClick={() => setPairingTxId(pairingTxId === t.id ? null : t.id)}
-                          className="w-7 h-7 flex-none rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center"
+                          className="w-10 h-10 flex-none rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center"
                           aria-label="手動配對"
                         >
                           <FontAwesomeIcon icon={faLink} className="text-[11px]" />
@@ -321,7 +321,7 @@ export default function ReconcileSheet({ open, onClose, card, txns, period, paid
                         {amountText(l.amount)}
                         <button
                           onClick={() => unpair(p.bankIndex)}
-                          className="w-7 h-7 flex-none rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center"
+                          className="w-10 h-10 flex-none rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center"
                           aria-label="拆開配對"
                         >
                           <FontAwesomeIcon icon={faLinkSlash} className="text-[11px]" />

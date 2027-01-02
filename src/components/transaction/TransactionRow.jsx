@@ -182,7 +182,7 @@ function Row({ view: d, hidden, pending, installment, pendingDate, onClick }) {
         <FontAwesomeIcon icon={d.icon} />
       </span>
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 overflow-hidden">
           <span className="text-[15px] font-medium truncate">{d.title}</span>
           {d.badge && (
             <span className="flex-none text-[11px] font-medium text-brand bg-brand-light rounded-chip px-1.5 py-0.5">
@@ -208,21 +208,22 @@ function Row({ view: d, hidden, pending, installment, pendingDate, onClick }) {
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2 mt-0.5 min-w-0">
+        {/* 名稱再長也不能壓到右邊的金額（全名在預覽看得到）。空間不夠時先縮備註、再縮標籤，帳戶留到最後 */}
+        <div className="flex items-center gap-2 mt-0.5 min-w-0 overflow-hidden">
           {d.acct && (
-            <span className="flex-none text-xs text-text-secondary bg-surface-alt rounded-chip px-1.5 py-0.5">
+            <span className="flex-none max-w-[60%] truncate text-xs text-text-secondary bg-surface-alt rounded-chip px-1.5 py-0.5">
               {d.acct}
             </span>
           )}
           {/* 標籤最多兩個＋餘數：這一行的 note 本來就是被壓縮的那個，chip 再多會把它吃光 */}
-          {d.tags?.slice(0, 2).map((t) => <TagChip key={t.id} tag={t} />)}
+          {d.tags?.slice(0, 2).map((t) => <TagChip key={t.id} tag={t} shrink />)}
           {d.tags?.length > 2 && (
             <span className="flex-none text-xs text-text-tertiary">+{d.tags.length - 2}</span>
           )}
-          {d.note && <span className="text-xs text-text-tertiary truncate">{d.note}</span>}
+          {d.note && <span className="min-w-0 shrink-[99] text-xs text-text-tertiary truncate">{d.note}</span>}
         </div>
       </div>
-      <span className={`text-[15px] font-semibold tabular-nums whitespace-nowrap ${d.amountColor}`}>
+      <span className={`flex-none text-[15px] font-semibold tabular-nums whitespace-nowrap ${d.amountColor}`}>
         {/* 遮蔽時連正負號一起收掉，與 formatSigned／formatBalance 的行為一致 */}
         {hidden ? MASK : `${d.sign}NT$ ${formatNumber(d.amount)}`}
       </span>

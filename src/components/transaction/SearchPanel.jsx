@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faMagnifyingGlass, faXmark, faChevronRight } from '@fortawesome/free-solid-svg-icons'
+import { faMagnifyingGlass, faXmark, faChevronRight, faChevronDown, faChevronUp, faFilter } from '@fortawesome/free-solid-svg-icons'
 import { filterTransactions, searchTotals } from '../../lib/search'
 import { formatAmount } from '../../lib/format'
 import { todayStr, parseDate, monthPrefix, addMonth, formatMd, weekday } from '../../lib/date'
@@ -83,6 +83,7 @@ export default function SearchPanel({ txns, categories, accounts, lookups, hidde
   const [focusOnOpen] = useState(
     () => !(keyword || types.length || categoryId || accountId || merchant || tagIds.length || dateFrom || dateTo || amountMin || amountMax),
   )
+  const [filtersOpen, setFiltersOpen] = useKeptState('search.filtersOpen', false)
   const [tagOpen, setTagOpen] = useState(false)
   const [catOpen, setCatOpen] = useState(false)
   const [accOpen, setAccOpen] = useState(false)
@@ -131,6 +132,21 @@ export default function SearchPanel({ txns, categories, accounts, lookups, hidde
     ? (tags.find((t) => t.id === tagIds[0])?.name ?? '已選') + (tagIds.length > 1 ? ` +${tagIds.length - 1}` : '')
     : null
 
+  // 篩選收起時仍要看得出下了哪些條件（從報表或首頁帶條件進來時尤其需要）
+  const conditions = [
+    ...TYPE_OPTIONS.filter((t) => types.includes(t.id)).map((t) => t.label),
+    selectedCat?.name,
+    accountId && (selectedAcc?.name ?? '帳戶'),
+    merchant,
+    tagLabel,
+    rangeKey === 'custom'
+      ? (dateFrom || dateTo) && `${dateFrom && formatMd(dateFrom)}～${dateTo && formatMd(dateTo)}`
+      : rangeKey !== 'all' && RANGE_OPTIONS.find((r) => r.id === rangeKey)?.label,
+    (amountMin || amountMax) && `NT$ ${amountMin}～${amountMax}`,
+  ].filter(Boolean)
+  // 沒下條件時不列出全部交易：那等於把明細整個重複一遍
+  const hasCriteria = keyword.trim() !== '' || conditions.length > 0
+
   return (
     <div>
       {/* 搜尋列 */}
@@ -145,7 +161,7 @@ export default function SearchPanel({ txns, categories, accounts, lookups, hidde
             className="flex-1 min-w-0 bg-transparent text-[15px] outline-none placeholder:text-text-tertiary"
           />
           {keyword && (
-            <button onClick={() => setKeyword('')} className="text-text-tertiary">
+            <button onClick={() => setKeyword('')} aria-label="清除關鍵字" className="w-10 h-10 -mr-3 flex-none text-text-tertiary">
               <FontAwesomeIcon icon={faXmark} />
             </button>
           )}
@@ -158,7 +174,18 @@ export default function SearchPanel({ txns, categories, accounts, lookups, hidde
         </button>
       </div>
 
-      {/* 篩選 */}
+      {/* 篩選：預設收起，把畫面留給結果 */}
+      <button
+        onClick={() => setFiltersOpen(!filtersOpen)}
+        aria-expanded={filtersOpen}
+        className="w-full flex items-center gap-2 h-11 px-3.5 mb-3 bg-surface border border-line rounded-modal text-left"
+      >
+        <FontAwesomeIcon icon={faFilter} className="text-text-tertiary text-xs" />
+        <span className="flex-none text-[13px] font-semibold">篩選</span>
+        <span className="flex-1 min-w-0 truncate text-[13px] text-brand">{conditions.join('・')}</span>
+        <FontAwesomeIcon icon={filtersOpen ? faChevronUp : faChevronDown} className="text-text-tertiary text-[11px]" />
+      </button>
+      {filtersOpen && (
       <div className="bg-surface border border-line rounded-card shadow-card p-3.5 mb-3 flex flex-col gap-3">
         {/* 類型 */}
         <div className="flex flex-wrap gap-1.5">
@@ -256,16 +283,21 @@ export default function SearchPanel({ txns, categories, accounts, lookups, hidde
           />
         </div>
       </div>
+      )}
 
       {/* 合計 */}
+      {hasCriteria && (
       <div className="flex items-center gap-3 px-1 mb-2 text-[13px] tabular-nums">
         <span className="font-semibold">{totals.count} 筆</span>
         {totals.expense > 0 && <span className="text-expense">支出 {formatAmount(totals.expense, opt)}</span>}
         {totals.income > 0 && <span className="text-income">收入 {formatAmount(totals.income, opt)}</span>}
       </div>
+      )}
 
       {/* 結果 */}
-      {totals.count === 0 ? (
+      {!hasCriteria ? (
+        <EmptyState title="輸入關鍵字，或用「篩選」設定條件" />
+      ) : totals.count === 0 ? (
         <EmptyState title="找不到符合的記錄" hint="試著放寬關鍵字或日期區間" />
       ) : (
         <>
@@ -336,6 +368,7 @@ function FilterRow({ label, value, onClick, onClear }) {
         {onClear ? (
           <span
             role="button"
+            aria-label={`清除${label}條件`}
             onClick={(e) => { e.stopPropagation(); onClear() }}
             className="text-text-tertiary flex-none"
           >

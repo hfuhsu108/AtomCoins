@@ -74,6 +74,8 @@ export default defineConfig({
         theme_color: '#3B5BDB',
         background_color: '#F6F7F9',
         display: 'standalone',
+        // 橫放時數字鍵盤就佔滿整個高度，表單完全看不到
+        orientation: 'portrait',
         scope: '/AtomCoins/',
         start_url: '/AtomCoins/',
         // icons 由 scripts/gen-icons.mjs 從 public/favicon.svg 產生（換圖重跑 npm run gen:icons）

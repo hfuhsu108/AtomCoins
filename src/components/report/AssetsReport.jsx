@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useCollection } from '../../db/DataProvider'
 import useNetWorth from '../../hooks/useNetWorth'
 import EmptyState from '../EmptyState'
@@ -15,7 +15,6 @@ const RANGES = [
   { id: 0, label: '全部' },
 ]
 
-const W = 700
 const H = 220
 const PAD_X = 12
 const PAD_TOP = 16
@@ -26,6 +25,14 @@ export default function AssetsReport({ hidden }) {
   const { total: liveTotal } = useNetWorth()
   const [rangeDays, setRangeDays] = useState(90)
   const svgRef = useRef(null)
+  // 依實際寬度繪製而不是整張縮放，手機上的座標字才不會跟著縮小
+  const [W, setW] = useState(346)
+  const measureRef = useCallback((el) => {
+    if (!el) return
+    const ro = new ResizeObserver(([entry]) => setW(Math.round(entry.contentRect.width)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const [selIdx, setSelIdx] = useState(null)
 
   const opt = { hidden }
@@ -66,7 +73,7 @@ export default function AssetsReport({ hidden }) {
       return { v, y: y(v) }
     })
     return { x, y, linePts, areaPts, grid, baseY: PAD_TOP + innerH }
-  }, [series])
+  }, [series, W])
 
   const sel = selIdx != null ? series[selIdx] : null
 
@@ -127,7 +134,7 @@ export default function AssetsReport({ hidden }) {
         {series.length < 2 || !geom ? (
           <EmptyState title="尚無足夠快照" hint="淨資產快照自啟用日起每日累積，累積數日後可見趨勢" />
         ) : (
-          <>
+          <div ref={measureRef}>
             <div className="text-xs text-text-tertiary tabular-nums min-h-[16px] mb-1.5">
               {sel
                 ? `${formatMd(sel.date)} ${weekday(sel.date)}・${hidden ? MASK : formatBalance(sel.total)}`
@@ -152,7 +159,7 @@ export default function AssetsReport({ hidden }) {
                 <g key={i}>
                   <line x1={PAD_X} y1={g.y} x2={W - PAD_X} y2={g.y} stroke="var(--color-line-light)" strokeWidth="1" />
                   {!hidden && (
-                    <text x={PAD_X} y={g.y - 3} fontSize="11" fill="var(--color-text-tertiary)">
+                    <text x={PAD_X} y={g.y - 3} fontSize="12" fill="var(--color-text-tertiary)">
                       {formatBalance(Math.round(g.v))}
                     </text>
                   )}
@@ -185,7 +192,7 @@ export default function AssetsReport({ hidden }) {
                 </g>
               )}
             </svg>
-          </>
+          </div>
         )}
       </div>
       <p className="text-[11px] text-text-tertiary mt-2 px-1">

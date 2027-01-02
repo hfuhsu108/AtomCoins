@@ -56,7 +56,7 @@ export default function TagManager() {
             className="flex-1 min-w-0 bg-transparent text-[15px] outline-none placeholder:text-text-tertiary"
           />
           {query && (
-            <button onClick={() => setQuery('')} className="flex-none text-text-tertiary">
+            <button onClick={() => setQuery('')} aria-label="清除關鍵字" className="flex-none text-text-tertiary">
               <FontAwesomeIcon icon={faXmark} />
             </button>
           )}

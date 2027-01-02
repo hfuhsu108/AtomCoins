@@ -285,13 +285,15 @@ export default function SettingsPage() {
                 return (
                   <div key={a.id} className={`flex items-center gap-2 py-2.5 ${a.isArchived ? 'opacity-50' : ''}`}>
                     <ReorderBtns
+                      name={a.name}
                       onUp={() => moveAccount(list, ai, -1)}
                       onDown={() => moveAccount(list, ai, 1)}
                       first={ai === 0}
                       last={ai === list.length - 1}
                     />
                     <button onClick={() => setEditing(a)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
-                      <span className="w-9 h-9 flex-none rounded-btn bg-surface-alt text-text-secondary flex items-center justify-center">
+                      {/* 窄螢幕把寬度留給名稱與金額，圖示同組多半相同，可省 */}
+                      <span className="w-9 h-9 flex-none rounded-btn bg-surface-alt text-text-secondary flex items-center justify-center max-[400px]:hidden">
                         <FontAwesomeIcon icon={accountIcon(a)} />
                       </span>
                       <div className="flex-1 min-w-0">
@@ -304,12 +306,13 @@ export default function SettingsPage() {
                           )}
                         </div>
                         {isCard && a.creditLimit > 0 && (
-                          <span className="text-xs text-text-tertiary tabular-nums">
-                            額度 {formatAmount(a.creditLimit, opt)} · 可用 {formatBalance(a.creditLimit + bal, opt)}
-                          </span>
+                          <div className="flex flex-wrap gap-x-2 text-xs text-text-tertiary tabular-nums">
+                            <span className="whitespace-nowrap">額度 {formatAmount(a.creditLimit, opt)}</span>
+                            <span className="whitespace-nowrap">可用 {formatBalance(a.creditLimit + bal, opt)}</span>
+                          </div>
                         )}
                       </div>
-                      <span className="text-[13px] text-text-secondary tabular-nums">
+                      <span className="flex-none text-[13px] text-text-secondary tabular-nums">
                         {isCard ? formatCardUsed(-bal, opt) :formatBalance(bal, opt)}
                       </span>
                       <FontAwesomeIcon icon={faChevronRight} className="text-text-tertiary text-[11px]" />
@@ -400,7 +403,7 @@ export default function SettingsPage() {
             className="flex-1 min-w-0 bg-transparent text-[15px] outline-none placeholder:text-text-tertiary"
           />
           {aliasQuery && (
-            <button onClick={() => setAliasQuery('')} className="flex-none text-text-tertiary">
+            <button onClick={() => setAliasQuery('')} aria-label="清除關鍵字" className="flex-none text-text-tertiary">
               <FontAwesomeIcon icon={faXmark} className="text-sm" />
             </button>
           )}

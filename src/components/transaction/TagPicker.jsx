@@ -50,7 +50,7 @@ export default function TagPicker({ open, onClose, tags, value = [], onToggle, m
             className="flex-1 min-w-0 bg-transparent text-sm outline-none placeholder:text-text-tertiary"
           />
           {name && (
-            <button onClick={() => setName('')} className="flex-none text-text-tertiary">
+            <button onClick={() => setName('')} aria-label="清除文字" className="flex-none text-text-tertiary">
               <FontAwesomeIcon icon={faXmark} className="text-sm" />
             </button>
           )}
@@ -101,7 +101,8 @@ export default function TagPicker({ open, onClose, tags, value = [], onToggle, m
                       e.stopPropagation()
                       setEditing(tag)
                     }}
-                    className="w-8 h-8 flex-none flex items-center justify-center text-text-tertiary"
+                    aria-label={`編輯${tag.name}`}
+                    className="w-10 h-10 flex-none flex items-center justify-center text-text-tertiary"
                   >
                     <FontAwesomeIcon icon={faPen} className="text-xs" />
                   </button>

@@ -427,6 +427,7 @@ export default function AccountEditSheet({ open, account, accounts, brokers = []
                         />
                         <button
                           onClick={() => removeHolding(i)}
+                  aria-label="刪除這檔持股"
                           className="w-9 h-9 flex-none flex items-center justify-center text-text-tertiary"
                         >
                           <FontAwesomeIcon icon={faTrashCan} className="text-xs" />

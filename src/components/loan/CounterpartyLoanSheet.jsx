@@ -185,7 +185,8 @@ export default function CounterpartyLoanSheet({ open, counterpartyId = null, nam
                           <span className="tabular-nums flex-none">{formatAmount(r.amount, opt)}</span>
                           <button
                             onClick={() => delRepayment(tx, r)}
-                            className="w-7 h-7 flex-none flex items-center justify-center text-text-tertiary"
+                            aria-label="刪除這筆還款"
+                            className="w-10 h-10 flex-none flex items-center justify-center text-text-tertiary"
                           >
                             <FontAwesomeIcon icon={faTrashCan} className="text-xs" />
                           </button>

@@ -17,7 +17,14 @@ export default function ReportsPage() {
   const stockTxns = useCollection('stockTransactions')
 
   const [searchParams, setSearchParams] = useSearchParams()
-  const [tab, setTab] = useState(searchParams.get('tab') || 'flow')
+  const urlTab = searchParams.get('tab') || 'flow'
+  const [tab, setTab] = useState(urlTab)
+  // 本頁開著時網址被換掉，分頁要跟著換
+  const [seenTab, setSeenTab] = useState(urlTab)
+  if (seenTab !== urlTab) {
+    setSeenTab(urlTab)
+    setTab(urlTab)
+  }
   // 切分頁寫回 URL：離開報表再返回能停在原分頁；預設 flow 不帶參數
   const changeTab = (id) => {
     setTab(id)

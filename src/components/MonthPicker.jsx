@@ -21,7 +21,7 @@ export default function MonthPicker({ value, onChange }) {
     <>
       <button
         onClick={() => { setYear(value.year); setOpen(true) }}
-        className="flex items-center justify-center gap-1.5 h-9 px-2 text-[15px] font-semibold tabular-nums"
+        className="flex items-center justify-center gap-1.5 h-10 px-2 text-[15px] font-semibold tabular-nums"
       >
         {monthLabel(value.year, value.month)}
         <FontAwesomeIcon icon={faChevronDown} className="text-text-tertiary text-[10px]" />

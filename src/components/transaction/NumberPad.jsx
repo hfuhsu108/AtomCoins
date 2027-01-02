@@ -19,19 +19,22 @@ const KEYS = [
   { k: '2', label: '2', kind: 'digit' },
   { k: '3', label: '3', kind: 'digit' },
   { k: '+', label: '+', kind: 'op' },
-  { k: '0', label: '0', kind: 'digit', span: true },
+  { k: '0', label: '0', kind: 'digit' },
   { k: '.', label: '.', kind: 'digit' },
-  { k: '=', label: '=', kind: 'eq' },
+  { k: '=', label: '=', kind: 'op' },
 ]
 
 const KIND_CLASS = {
   digit: 'bg-app-bg text-text-primary',
   fn: 'bg-surface-alt text-text-secondary',
   op: 'bg-brand-light text-brand font-bold',
-  eq: 'bg-brand text-white font-bold',
 }
 
-export default function NumberPad({ onPress }) {
+// 螢幕較矮時縮一點，把高度讓給上面的表單
+const KEY_CLASS = 'h-[52px] [@media(max-height:800px)]:h-11 rounded-key flex items-center justify-center'
+
+// 儲存放在拇指最好按的右下角；右上角那顆保留，鍵盤被文字輸入蓋住時用得到
+export default function NumberPad({ onPress, onSave, saveDisabled }) {
   return (
     <div className="flex-none bg-surface border-t border-line px-3 pt-2.5 pb-[max(env(safe-area-inset-bottom),18px)]">
       <div className="grid grid-cols-4 gap-2">
@@ -39,9 +42,8 @@ export default function NumberPad({ onPress }) {
           <button
             key={key.k}
             onClick={() => onPress(key.k)}
-            className={`h-[52px] rounded-key text-xl font-semibold tabular-nums flex items-center justify-center ${
-              KIND_CLASS[key.kind]
-            } ${key.span ? 'col-span-2' : ''}`}
+            aria-label={key.back ? '退格' : undefined}
+            className={`${KEY_CLASS} text-xl font-semibold tabular-nums ${KIND_CLASS[key.kind]}`}
           >
             {key.back ? (
               <FontAwesomeIcon icon={faDeleteLeft} className="text-lg" />
@@ -50,6 +52,13 @@ export default function NumberPad({ onPress }) {
             )}
           </button>
         ))}
+        <button
+          onClick={onSave}
+          disabled={saveDisabled}
+          className={`${KEY_CLASS} text-[15px] font-semibold bg-brand text-white disabled:opacity-40`}
+        >
+          儲存
+        </button>
       </div>
     </div>
   )

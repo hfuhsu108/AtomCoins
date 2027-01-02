@@ -52,6 +52,13 @@ export default function CardDetailPage() {
   const [params] = useSearchParams()
   const periodParam = params.get('period')
   const [pickedIdx, setIdx] = useState(null) // 使用者翻頁後的期別索引；null＝還沒翻過
+  // 本頁開著時又點了別期的卡費通知：放掉先前翻到的期別，改看通知指的那一期
+  const target = `${id}|${periodParam}`
+  const [seenTarget, setSeenTarget] = useState(target)
+  if (seenTarget !== target) {
+    setSeenTarget(target)
+    setIdx(null)
+  }
   const [previewTx, setPreviewTx] = useState(null) // 單擊預覽中的消費
   const { run: runUndefer } = useAsyncAction()
   const { requestDelete, confirmElement, busy: deleteBusy } = useDeleteTransaction()
@@ -122,6 +129,7 @@ export default function CardDetailPage() {
         <header className="flex items-center gap-3 mb-4">
           <button
             onClick={close}
+            aria-label="返回"
             className="w-[38px] h-[38px] rounded-chip bg-surface border border-line text-text-secondary flex items-center justify-center"
           >
             <FontAwesomeIcon icon={faChevronLeft} />
@@ -175,7 +183,8 @@ export default function CardDetailPage() {
               <button
                 onClick={() => setIdx(idx + 1)}
                 disabled={idx >= periods.length - 1}
-                className="w-7 h-7 flex-none rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center disabled:opacity-30"
+                aria-label="上一期"
+                className="w-10 h-10 flex-none rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center disabled:opacity-30"
               >
                 <FontAwesomeIcon icon={faChevronLeft} className="text-xs" />
               </button>
@@ -188,7 +197,8 @@ export default function CardDetailPage() {
               <button
                 onClick={() => setIdx(idx - 1)}
                 disabled={idx <= 0}
-                className="w-7 h-7 flex-none rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center disabled:opacity-30"
+                aria-label="下一期"
+                className="w-10 h-10 flex-none rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center disabled:opacity-30"
               >
                 <FontAwesomeIcon icon={faChevronRight} className="text-xs" />
               </button>

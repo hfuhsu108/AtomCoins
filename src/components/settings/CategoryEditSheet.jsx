@@ -123,6 +123,8 @@ export default function CategoryEditSheet({ open, category, kind, parentId = nul
                 <button
                   key={n}
                   onClick={() => setIcon(n)}
+                aria-label={`圖示 ${n}`}
+                aria-pressed={active}
                   style={active && color ? { background: color, color: '#fff' } : undefined}
                   className={`aspect-square rounded-btn flex items-center justify-center text-[15px] ${
                     active ? (color ? '' : 'bg-brand text-white') : 'bg-surface-alt text-text-secondary'
@@ -151,6 +153,8 @@ export default function CategoryEditSheet({ open, category, kind, parentId = nul
               <button
                 key={c}
                 onClick={() => setColor(c)}
+                aria-label={`顏色 ${c}`}
+                aria-pressed={color === c}
                 style={{ background: c }}
                 className={`w-8 h-8 rounded-full flex items-center justify-center ${color === c ? 'ring-2 ring-offset-2 ring-offset-surface' : ''}`}
               >

@@ -1,10 +1,12 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import useBackClose from '../hooks/useBackClose'
+import useScrollLock from '../hooks/useScrollLock'
 
 // 通用底部彈出面板：手機貼底、桌面置中。選擇器（分類/帳戶/對象）共用。
 export default function Sheet({ open, onClose, title, children, bodyClassName = '' }) {
   useBackClose(open, onClose)
+  useScrollLock(!!open)
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center">
@@ -17,7 +19,8 @@ export default function Sheet({ open, onClose, title, children, bodyClassName = 
           <span className="text-base font-semibold">{title}</span>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center"
+            aria-label="關閉"
+            className="w-10 h-10 -my-1 rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center"
           >
             <FontAwesomeIcon icon={faXmark} />
           </button>

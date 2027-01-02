@@ -170,6 +170,7 @@ export default function FlowReport({ hidden }) {
         <div className="flex items-center gap-1.5">
           <NavBtn
             icon={faChevronLeft}
+            label={isYear ? '前一年' : '上個月'}
             onClick={() => (isYear ? setViewYear((y) => y - 1) : setViewMonth((m) => addMonth(m, -1)))}
           />
           {isYear ? (
@@ -179,6 +180,7 @@ export default function FlowReport({ hidden }) {
           )}
           <NavBtn
             icon={faChevronRight}
+            label={isYear ? '後一年' : '下個月'}
             disabled={atCurrent}
             onClick={() => (isYear ? setViewYear((y) => y + 1) : setViewMonth((m) => addMonth(m, 1)))}
           />
@@ -286,7 +288,7 @@ export default function FlowReport({ hidden }) {
             <span className="text-[15px] font-semibold">{isYear ? `${viewYear} 年各月趨勢` : '近 6 個月趨勢'}</span>
             <div className="flex gap-3">
               <Legend color="var(--color-income)" label="收入" />
-              <Legend color="var(--color-expense)" label="支出" />
+              <Legend color="var(--color-expense-fill)" label="支出" />
             </div>
           </div>
           <div className="flex items-end justify-between gap-1.5 flex-1 min-h-[160px]">
@@ -294,10 +296,11 @@ export default function FlowReport({ hidden }) {
               <div key={`${m.year}-${m.month}`} className="flex-1 h-full flex flex-col items-center justify-end gap-2">
                 <div className="flex-1 flex items-end justify-center gap-[3px] w-full">
                   <Bar value={m.income} max={trendMax} color="var(--color-income)" />
-                  <Bar value={m.expense} max={trendMax} color="var(--color-expense)" />
+                  <Bar value={m.expense} max={trendMax} color="var(--color-expense-fill)" />
                 </div>
                 <span className={`text-[11px] ${i === highlightIdx ? 'text-text-primary font-semibold' : 'text-text-tertiary'}`}>
-                  {m.label}
+                  {/* 年視角 12 欄放不下「12月」，標題已寫明是各月 */}
+                  {isYear ? m.month : m.label}
                 </span>
               </div>
             ))}
@@ -356,12 +359,13 @@ function MerchantRankRow({ rank, row, maxAmt, opt, onClick }) {
   )
 }
 
-function NavBtn({ icon, onClick, disabled }) {
+function NavBtn({ icon, label, onClick, disabled }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      className="w-7 h-7 rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center text-xs disabled:opacity-40"
+      aria-label={label}
+      className="w-10 h-10 rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center text-xs disabled:opacity-40"
     >
       <FontAwesomeIcon icon={icon} />
     </button>

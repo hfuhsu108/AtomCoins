@@ -35,13 +35,14 @@
 --surface-alt:   #F1F3F5   /* 次級區塊、輸入框底 */
 --border:        #E6E8EB
 --text:          #1B1F24   /* 主文字 */
---text-secondary:#6C7480   /* 次文字、欄位標籤 */
---text-tertiary: #9AA1AC   /* 輔助、placeholder */
+--text-secondary:#505863   /* 次文字、欄位標籤 */
+--text-tertiary: #656D78   /* 輔助、placeholder */
 
 --brand:         #3B5BDB   /* 主色：FAB、主要動作、導覽 active */
 --brand-soft:    #EEF2FF   /* 主色淡底：active 背景、chip */
 
---expense:       #F08C00   /* 支出（琥珀橘） */
+--expense:       #AD5700   /* 支出文字（深橘，對比 4.5 以上） */
+--expense-fill:  #F08C00   /* 支出圖表長條、熱力圖（亮橘） */
 --income:        #3B5BDB   /* 收入（品牌藍）— 與 brand 同色 */
 --warning:       #E8590C   /* 交割不足、未繳提醒（深橘，與 expense 區隔） */
 
@@ -62,14 +63,14 @@
 - 所有金額一律 `font-variant-numeric: tabular-nums`、千分位
 
 ### 形狀與層次
-- 圓角：卡片 16px、按鈕/輸入 10px、chip/類型切換 pill 全圓、FAB 全圓（56–64px）
-- 陰影克制：卡片用 `1px border + 極淡陰影`；只有 FAB、彈出面板用中等陰影
+- 圓角：卡片 16px、按鈕/輸入 10px、chip/類型切換 pill 全圓、FAB 全圓（48px，收在導覽列內）
+- 陰影克制：卡片用 `1px border + 極淡陰影`；只有彈出面板用中等陰影
 - 間距尺度：4 / 8 / 12 / 16 / 20 / 24（同 Tailwind 預設）
 
 ## 4. 版型與斷點
 
 - **手機（< 768px）**：單欄。底部固定導覽列 **5 鍵**（高約 64px ＋ iOS safe-area）：
-  `首頁 fa-house ｜ 明細 fa-receipt ｜ ＋(中央突起圓形 FAB) ｜ 報表 fa-chart-pie ｜ 設定 fa-gear`
+  `首頁 fa-house ｜ 明細 fa-receipt ｜ ＋(中央圓形 FAB，不突出) ｜ 報表 fa-chart-pie ｜ 設定 fa-gear`
   中央「＋」最醒目（brand 色、上浮約 16px、56–64px 圓）。
 - **平板/桌面（≥ 768 / ≥ 1024px）**：改 **左側導覽欄**（icon ＋ 文字），主內容區走**雙欄**（左列表、右詳情/摘要）。
 - 斷點：`sm 640 / md 768 / lg 1024 / xl 1280`。

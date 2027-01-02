@@ -77,14 +77,14 @@ export default function CategoryManager() {
             <div key={p.id}>
               {/* 母分類列 */}
               <div className="flex items-center gap-2 px-3 py-2.5">
-                <ReorderBtns onUp={() => move(parents, pi, -1)} onDown={() => move(parents, pi, 1)} first={pi === 0} last={pi === parents.length - 1} />
+                <ReorderBtns name={p.name} onUp={() => move(parents, pi, -1)} onDown={() => move(parents, pi, 1)} first={pi === 0} last={pi === parents.length - 1} />
                 <button onClick={() => setExpanded((s) => ({ ...s, [p.id]: !open }))} className="flex items-center gap-2.5 flex-1 min-w-0 text-left">
                   <CatIcon icon={p.icon} color={p.color} />
                   <span className="text-[15px] font-medium truncate">{p.name}</span>
                   {kids.length > 0 && <span className="text-xs text-text-tertiary">{kids.length}</span>}
                   <FontAwesomeIcon icon={open ? faChevronDown : faChevronRight} className="text-text-tertiary text-[11px]" />
                 </button>
-                <button onClick={() => setSheet({ category: p, kind, parentId: null })} className="w-8 h-8 flex items-center justify-center text-text-secondary">
+                <button onClick={() => setSheet({ category: p, kind, parentId: null })} aria-label={`編輯${p.name}`} className="w-10 h-10 flex-none flex items-center justify-center text-text-secondary">
                   <FontAwesomeIcon icon={faPen} className="text-xs" />
                 </button>
               </div>
@@ -93,13 +93,13 @@ export default function CategoryManager() {
               {open && (
                 <div className="pb-2">
                   {kids.map((c, ci) => (
-                    <div key={c.id} className="flex items-center gap-2 pl-10 pr-3 py-2">
-                      <ReorderBtns onUp={() => move(kids, ci, -1)} onDown={() => move(kids, ci, 1)} first={ci === 0} last={ci === kids.length - 1} />
+                    <div key={c.id} className="flex items-center gap-2 pl-7 pr-3 py-2">
+                      <ReorderBtns name={c.name} onUp={() => move(kids, ci, -1)} onDown={() => move(kids, ci, 1)} first={ci === 0} last={ci === kids.length - 1} />
                       <div className="flex items-center gap-2.5 flex-1 min-w-0">
                         <CatIcon icon={c.icon ?? p.icon} color={c.color} small />
                         <span className="text-[15px] truncate">{c.name}</span>
                       </div>
-                      <button onClick={() => setSheet({ category: c, kind, parentId: p.id })} className="w-8 h-8 flex items-center justify-center text-text-secondary">
+                      <button onClick={() => setSheet({ category: c, kind, parentId: p.id })} aria-label={`編輯${c.name}`} className="w-10 h-10 flex-none flex items-center justify-center text-text-secondary">
                         <FontAwesomeIcon icon={faPen} className="text-xs" />
                       </button>
                     </div>
@@ -141,13 +141,14 @@ function CatIcon({ icon, color, small }) {
   )
 }
 
-export function ReorderBtns({ onUp, onDown, first, last }) {
+// 左右並排而不是上下疊：疊著放每顆只剩半列高，容易按到反方向
+export function ReorderBtns({ name, onUp, onDown, first, last }) {
   return (
-    <div className="flex flex-col flex-none">
-      <button onClick={onUp} disabled={first} className="w-6 h-5 flex items-center justify-center text-text-tertiary disabled:opacity-25">
+    <div className="flex flex-none -ml-2">
+      <button onClick={onUp} disabled={first} aria-label={`${name} 上移`} className="w-10 h-10 flex items-center justify-center text-text-tertiary disabled:opacity-25">
         <FontAwesomeIcon icon={faChevronUp} className="text-[11px]" />
       </button>
-      <button onClick={onDown} disabled={last} className="w-6 h-5 flex items-center justify-center text-text-tertiary disabled:opacity-25">
+      <button onClick={onDown} disabled={last} aria-label={`${name} 下移`} className="w-10 h-10 flex items-center justify-center text-text-tertiary disabled:opacity-25">
         <FontAwesomeIcon icon={faChevronDown} className="text-[11px]" />
       </button>
     </div>

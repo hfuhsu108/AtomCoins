@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { todayStr, weekday, formatMd } from '../../lib/date'
 import { formatAmount, MASK } from '../../lib/format'
 
@@ -68,32 +68,47 @@ function buildHeatmap(year, totals) {
   return { columns, labels }
 }
 
+// 手機放大到手指點得到，桌面維持一年看得完的大小
+const CELL = 'w-5 lg:w-[11px]'
+
 function cellStyle(cell) {
   if (!cell) return { background: 'transparent' }
   if (cell.future) return { background: 'var(--color-surface-alt)', opacity: 0.4 }
   if (cell.level === 0) return { background: 'var(--color-surface-alt)' }
-  return { background: `color-mix(in srgb, var(--color-expense) ${LEVEL_N[cell.level]}%, transparent)` }
+  return { background: `color-mix(in srgb, var(--color-expense-fill) ${LEVEL_N[cell.level]}%, transparent)` }
 }
 
 export default function YearHeatmap({ year, totals, hidden }) {
   const { columns, labels } = useMemo(() => buildHeatmap(year, totals), [year, totals])
   const [sel, setSel] = useState(null)
+  const scroller = useRef(null)
+  const weeks = useRef(null)
+
+  // 今年的圖打開就看得到最近幾週；過去年份沒有「今天」，從 1 月看起
+  useLayoutEffect(() => {
+    const today = todayStr()
+    const idx = columns.findIndex((c) => c.some((x) => x?.date === today))
+    const col = weeks.current.children[idx]
+    scroller.current.scrollLeft = col
+      ? col.getBoundingClientRect().right - weeks.current.getBoundingClientRect().left - scroller.current.clientWidth
+      : 0
+  }, [columns])
 
   return (
     <div className="bg-surface border border-line rounded-card shadow-card p-4 mt-3">
       <div className="text-[15px] font-semibold mb-3">{year} 年消費熱力圖</div>
-      <div className="overflow-x-auto pb-1">
+      <div ref={scroller} className="overflow-x-auto pb-1">
         <div className="inline-flex flex-col gap-1 min-w-max">
           {/* 月份刻度 */}
           <div className="flex gap-[3px]">
             {labels.map((l, i) => (
-              <div key={i} className="w-[11px] text-[9px] text-text-tertiary whitespace-nowrap leading-none">
+              <div key={i} className={`${CELL} text-[11px] lg:text-[9px] text-text-tertiary whitespace-nowrap leading-none`}>
                 {l}
               </div>
             ))}
           </div>
           {/* 週欄 × 7 列 */}
-          <div className="flex gap-[3px]">
+          <div ref={weeks} className="flex gap-[3px]">
             {columns.map((col, ci) => (
               <div key={ci} className="flex flex-col gap-[3px]">
                 {col.map((cell, ri) => (
@@ -101,8 +116,9 @@ export default function YearHeatmap({ year, totals, hidden }) {
                     key={ri}
                     disabled={!cell || cell.future}
                     onClick={() => cell && setSel({ date: cell.date, amount: cell.amount })}
+                    aria-label={cell && !cell.future ? `${formatMd(cell.date)} 支出 ${hidden ? MASK : formatAmount(cell.amount)}` : undefined}
                     style={cellStyle(cell)}
-                    className={`w-[11px] h-[11px] rounded-[2px] ${
+                    className={`${CELL} h-5 lg:h-[11px] rounded-[2px] ${
                       sel && cell && sel.date === cell.date ? 'ring-1 ring-brand ring-offset-1 ring-offset-surface' : ''
                     }`}
                   />

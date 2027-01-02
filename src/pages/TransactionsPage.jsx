@@ -70,6 +70,18 @@ export default function TransactionsPage() {
   // 股票／發票分頁的關鍵字（帳本另有多條件的 SearchPanel）
   const [keyword, setKeyword] = useKeptState('keyword', '')
 
+  // 本頁開著時網址被換掉（例：點發票通知）也要切到對應分頁，不能只在打開時讀一次
+  const [seenTab, setSeenTab] = useState(initialTab)
+  if (seenTab !== initialTab) {
+    setSeenTab(initialTab)
+    if (tab !== initialTab) {
+      setTab(initialTab)
+      setSearching(false)
+      setKeyword('')
+      setStockAccountId(null)
+    }
+  }
+
   // 切分頁寫回 URL：歸帳離開再返回（navigate -1）能停在原分頁；預設 ledger 不帶參數
   const changeTab = (id) => {
     setTab(id)
@@ -159,6 +171,7 @@ export default function TransactionsPage() {
           {!searching && (
             <button
               onClick={() => setSearching(true)}
+              aria-label="搜尋"
               className="w-[38px] h-[38px] rounded-chip bg-surface border border-line text-text-secondary flex items-center justify-center"
             >
               <FontAwesomeIcon icon={faMagnifyingGlass} />
@@ -228,7 +241,8 @@ export default function TransactionsPage() {
             <div className="flex items-center justify-between">
               <button
                 onClick={() => setYm((p) => addMonth(p, -1))}
-                className="w-7 h-7 rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center"
+                aria-label="上個月"
+                className="w-10 h-10 rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center"
               >
                 <FontAwesomeIcon icon={faChevronLeft} className="text-xs" />
               </button>
@@ -236,12 +250,13 @@ export default function TransactionsPage() {
               <button
                 onClick={() => setYm((p) => addMonth(p, 1))}
                 disabled={atCurrentMonth}
-                className="w-7 h-7 rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center disabled:opacity-40"
+                aria-label="下個月"
+                className="w-10 h-10 rounded-chip bg-surface-alt text-text-secondary flex items-center justify-center disabled:opacity-40"
               >
                 <FontAwesomeIcon icon={faChevronRight} className="text-xs" />
               </button>
             </div>
-            <div className="flex mt-3 pt-3 border-t border-line-light">
+            <div className="flex flex-wrap gap-x-4 gap-y-2 mt-3 pt-3 border-t border-line-light">
               <SummaryCell label="收入" value={formatAmount(summary.income, opt)} cls="text-income" />
               <SummaryCell label="支出" value={formatAmount(summary.expense, opt)} cls="text-expense" />
               <SummaryCell
@@ -255,11 +270,13 @@ export default function TransactionsPage() {
           {/* 列表／日曆切換 */}
           <div className="flex justify-end mb-2">
             <div className="flex bg-surface-alt rounded-btn p-0.5">
-              {[['list', faList], ['calendar', faCalendarDays]].map(([v, icon]) => (
+              {[['list', faList, '列表'], ['calendar', faCalendarDays, '日曆']].map(([v, icon, label]) => (
                 <button
                   key={v}
                   onClick={() => setLedgerView(v)}
-                  className={`w-9 h-8 rounded-[8px] flex items-center justify-center text-[13px] ${
+                  aria-label={label}
+                  aria-pressed={ledgerView === v}
+                  className={`w-11 h-10 rounded-[8px] flex items-center justify-center text-[13px] ${
                     ledgerView === v ? 'bg-surface shadow-segment text-text-primary' : 'text-text-secondary'
                   }`}
                 >
@@ -374,7 +391,7 @@ function SummaryCell({ label, value, cls }) {
   return (
     <div className="flex-1">
       <div className="text-[11px] text-text-secondary">{label}</div>
-      <div className={`text-base font-semibold tabular-nums mt-0.5 ${cls}`}>{value}</div>
+      <div className={`text-base font-semibold tabular-nums whitespace-nowrap mt-0.5 ${cls}`}>{value}</div>
     </div>
   )
 }

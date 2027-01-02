@@ -487,6 +487,18 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
     })
   }
   const removeSplit = (idx) => {
+    const removed = state.splits[idx]
+    if (removed && state.splits.length > 1 && (removed.expr || removed.categoryId || removed.advanceCounterpartyId)) {
+      setSavedFlash({
+        text: '已刪除一列拆帳',
+        // 只把那一列放回去，不還原整張表單：這幾秒內改過的其他欄位要留著
+        undo: async () => setState((s) => ({
+          ...s,
+          splits: s.splits.toSpliced(idx, 0, ...splitsForType([removed], s.type, lookups.cat)),
+          activeSplit: idx,
+        })),
+      })
+    }
     setState((s) => {
       if (s.splits.length <= 1) return s
       const splits = s.splits.filter((_, i) => i !== idx)
@@ -1092,13 +1104,15 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
   const toObj = lookups.acc[state.toAccountId]
   const counterpartyObj = lookups.cp[state.counterpartyId]
 
+  const saveDisabled = (templateMode ? !canSaveTemplate : !canSave) || busy
+
   const chipBase =
     'flex items-center gap-2 h-[34px] px-3 rounded-chip bg-surface-alt text-[13px] font-medium text-text-primary'
 
   return (
     <div className="flex flex-col h-full bg-app-bg">
       {/* header */}
-      <header className="flex items-center justify-between px-3.5 pt-4 pb-3 bg-surface border-b border-line flex-none">
+      <header className="flex items-center justify-between px-3.5 pt-3 pb-2 bg-surface border-b border-line flex-none">
         <button
           onClick={requestClose}
           aria-label="關閉"
@@ -1118,6 +1132,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
             <button
               onClick={onDelete}
               disabled={deleteBusy}
+              aria-label="刪除"
               className="w-[38px] h-[38px] rounded-chip bg-error-bg text-error flex items-center justify-center disabled:opacity-40"
             >
               <FontAwesomeIcon icon={faTrash} className="text-sm" />
@@ -1134,7 +1149,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
           )}
           <button
             onClick={() => save()}
-            disabled={(templateMode ? !canSaveTemplate : !canSave) || busy}
+            disabled={saveDisabled}
             className="flex items-center gap-1.5 h-[38px] px-4 rounded-btn bg-brand text-white text-[13px] font-semibold disabled:opacity-40"
           >
             <FontAwesomeIcon icon={faCheck} className="text-xs" /> 儲存
@@ -1173,7 +1188,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
       )}
 
       {/* type pills */}
-      <div className="flex gap-2 px-3.5 py-3 bg-surface border-b border-line overflow-x-auto flex-none">
+      <div className="flex gap-1.5 px-3.5 py-2 bg-surface border-b border-line flex-none">
         {TYPES
           .filter((t) => t.id !== 'stock' || isStock || !initialTx)
           // 週期規則只支援收支（與原本「記一筆順便設週期」的能力一致）；範本另外支援轉帳與借還款，只排除股票
@@ -1189,7 +1204,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
                   setEditingFee(false)
                   switchType(t.id)
                 }}
-                className={`flex-none px-[18px] py-2 rounded-pill text-sm font-semibold whitespace-nowrap border ${
+                className={`flex-1 min-w-0 h-10 rounded-pill text-sm font-semibold whitespace-nowrap border ${
                   active
                     ? t.id === 'stock'
                       ? 'bg-[var(--color-stock-buy)] text-white border-[var(--color-stock-buy)]'
@@ -1202,24 +1217,6 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
             )
           })}
       </div>
-
-      {/* 範本 chips（純新增模式）：點擊以 payload 重建表單 */}
-      {showTemplateChips && (
-        <div className="flex gap-2 px-3.5 py-2 bg-surface border-b border-line overflow-x-auto flex-none">
-          {templates
-            .toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-            .map((t) => (
-              <button
-                key={t.id}
-                onClick={() => applyTemplate(t)}
-                className="flex-none flex items-center gap-1.5 px-3 h-8 rounded-pill bg-surface-alt text-[13px] font-medium text-text-secondary whitespace-nowrap"
-              >
-                <FontAwesomeIcon icon={faBookmark} className="text-[11px] text-text-tertiary" />
-                {t.name}
-              </button>
-            ))}
-        </div>
-      )}
 
       {/* 金額固定在捲動區外：往下填備註、拆帳時按數字鍵，仍看得到改成多少。股票有自己的欄位，不顯示 */}
       {!isStock && (
@@ -1250,6 +1247,23 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
 
       {/* scroll body（min-h-0：flex item 預設 min-height:auto 會被長內容撐開，導致底部與 NumberPad 被擠出視窗）*/}
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+        {/* 範本 chips（純新增模式）：點擊以 payload 重建表單。跟著內容捲動，不長期佔住表單高度 */}
+        {showTemplateChips && (
+          <div className="flex gap-2 px-3.5 py-2 bg-surface border-b border-line overflow-x-auto flex-none">
+            {templates
+              .toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+              .map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => applyTemplate(t)}
+                  className="flex-none flex items-center gap-1.5 px-3 h-8 rounded-pill bg-surface-alt text-[13px] font-medium text-text-secondary whitespace-nowrap"
+                >
+                  <FontAwesomeIcon icon={faBookmark} className="text-[11px] text-text-tertiary" />
+                  {t.name}
+                </button>
+              ))}
+          </div>
+        )}
         {/* stock type: dedicated body, no amount header or NumberPad */}
         {isStock ? (
           <StockFields state={stockState} setState={setStockState} editingId={initialStock?.id} />
@@ -1572,7 +1586,7 @@ export default function TransactionForm({ initialTx = null, initialStock = null,
       </div>
 
       {/* number pad — stock mode 不需要 */}
-      {!isStock && <NumberPad onPress={onPress} />}
+      {!isStock && <NumberPad onPress={onPress} onSave={() => save()} saveDisabled={saveDisabled} />}
 
       {/* pickers */}
       <CategoryPicker
@@ -1777,6 +1791,8 @@ function SingleCategoryChip({ split, lookups, onOpen }) {
   )
 }
 
+const splitActionClass = 'h-10 px-3 rounded-chip bg-surface-alt text-[13px] text-text-secondary'
+
 function SplitRows({
   splits,
   activeSplit,
@@ -1825,7 +1841,7 @@ function SplitRows({
           <div
             key={s.key}
             onClick={() => onActivate(i)}
-            className={`flex items-center gap-2.5 px-3.5 py-3 border-b border-line-light cursor-pointer ${
+            className={`flex items-center gap-2.5 px-3.5 py-2 border-b border-line-light cursor-pointer ${
               active ? 'bg-brand-light/50' : ''
             }`}
           >
@@ -1852,7 +1868,7 @@ function SplitRows({
                     e.stopPropagation()
                     onOpenCat(i)
                   }}
-                  className="text-[15px] font-medium text-left"
+                  className="min-h-10 text-[15px] font-medium text-left"
                 >
                   {parent ? (cat.parentId ? `${parent.name}·${cat.name}` : parent.name) : '選擇分類'}
                   <FontAwesomeIcon icon={faChevronDown} className="text-text-tertiary text-[10px] ml-1.5" />
@@ -1860,14 +1876,14 @@ function SplitRows({
               )}
               {/* 次要動作列：代墊切換（只對支出成立；已標記的仍可取消，清掉切換型別留下的舊值）
                   ＋該列標籤。標籤與型別無關，所以這一行一律渲染。*/}
-              <div className="flex items-center flex-wrap gap-2 mt-1">
+              <div className="flex items-center flex-wrap gap-2">
                 {advance ? (
                   <button
                     onClick={(e) => {
                       e.stopPropagation()
                       onClearAdvance(i)
                     }}
-                    className="text-[11px] text-text-tertiary"
+                    className={splitActionClass}
                   >
                     取消代墊
                   </button>
@@ -1877,7 +1893,7 @@ function SplitRows({
                       e.stopPropagation()
                       onMarkAdvance(i)
                     }}
-                    className="text-[11px] text-text-tertiary"
+                    className={splitActionClass}
                   >
                     標記代墊
                   </button>
@@ -1890,7 +1906,7 @@ function SplitRows({
                     e.stopPropagation()
                     onOpenTags(i)
                   }}
-                  className="text-[11px] text-text-tertiary"
+                  className={splitActionClass}
                 >
                   {s.tagIds?.length ? '編輯標籤' : '＋標籤'}
                 </button>
@@ -1905,7 +1921,8 @@ function SplitRows({
                   e.stopPropagation()
                   onRemove(i)
                 }}
-                className="w-7 h-7 flex items-center justify-center text-text-tertiary"
+                aria-label="刪除這列拆帳"
+                className="w-10 h-10 -mr-2 flex-none flex items-center justify-center text-text-tertiary"
               >
                 <FontAwesomeIcon icon={faTrashCan} className="text-xs" />
               </button>
